@@ -1,0 +1,22 @@
+[package]
+name = "burmalda-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+async-trait = "0.1"
+axum = "0.8"
+burmalda-contracts = { path = "../burmalda-contracts" }
+eventsource-stream = "0.2"
+futures-util = "0.3"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+rusqlite = { version = "0.38", features = ["bundled", "uuid"] }
+serde.workspace = true
+serde_json.workspace = true
+subtle = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json"] }
+uuid.workspace = true

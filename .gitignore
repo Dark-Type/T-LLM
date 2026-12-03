@@ -1,0 +1,5 @@
+/target/
+/burmalda.sqlite3*
+/.env
+/.env.gateway*
+.DS_Store

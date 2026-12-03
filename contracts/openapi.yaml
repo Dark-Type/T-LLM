@@ -1,0 +1,317 @@
+openapi: 3.1.0
+info:
+  title: бурмалда Agent API
+  version: 1.0.0
+  description: |
+    Single-owner asynchronous API shared by desktop, Android, Telegram, and CLI.
+    New sessions and runs require an idempotency key. Resource IDs are persistent.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development
+  - url: https://{hostname}
+    description: Hosted VPS deployment
+    variables:
+      hostname:
+        default: assistant.example.com
+        description: The configured public API hostname.
+security:
+  - OwnerBearer: []
+paths:
+  /healthz:
+    get:
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: HTTP process is reachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /v1/sessions:
+    get:
+      operationId: listSessions
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Sessions in creation order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionPage' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      operationId: createSession
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSession' }
+            example: { title: Project workspace }
+      responses:
+        '201':
+          description: Created session or the session for an identical request and key.
+          headers:
+            Location:
+              schema: { type: string }
+              example: /v1/sessions/8b9b6cf0-c172-4501-a92d-e790ee1be1ca
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/sessions/{session_id}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      operationId: getSession
+      responses:
+        '200':
+          description: The requested session.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/sessions/{session_id}/runs:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      operationId: listRuns
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Submitted runs in queue order, including unfinished and failed runs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunPage' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      operationId: submitRun
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRun' }
+            example:
+              input: What is the current time in UTC?
+              channel: android
+      responses:
+        '202':
+          description: Queued run or the current snapshot for an identical request and key.
+          headers:
+            Location:
+              schema: { type: string }
+              example: /v1/runs/d0068b85-dace-44c1-8c6d-2a2347c67602
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/runs/{run_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: getRun
+      responses:
+        '200':
+          description: Current run snapshot, including final answer or error when available.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/runs/{run_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      operationId: cancelRun
+      description: |
+        A queued run becomes cancelled immediately. A running run becomes cancelling
+        and stops at a checkpoint. Completed tool effects persist.
+        Repeated calls return the current state, including an existing terminal state.
+      responses:
+        '200':
+          description: Run snapshot after the cancellation request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    OwnerBearer:
+      type: http
+      scheme: bearer
+      description: Server-issued owner token independent of the gateway credential.
+  parameters:
+    SessionId:
+      in: path
+      name: session_id
+      required: true
+      schema: { type: string, format: uuid }
+    RunId:
+      in: path
+      name: run_id
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: Scoped to session creation or to run submission within one session.
+      schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
+      example: 95b56234-e54e-4336-bbc2-ee5dc6239cee
+    Cursor:
+      in: query
+      name: cursor
+      description: Send the next_cursor from the same collection verbatim.
+      schema: { type: string }
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+  responses:
+    InvalidRequest:
+      description: Invalid ID, header, query or JSON body. Code invalid_request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: A valid owner bearer token is required. Code unauthorized.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource does not exist. Code not_found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: Key already used for a different request. Code idempotency_conflict.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TooLarge:
+      description: Request body exceeds 256 KiB. Code payload_too_large.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnsupportedMediaType:
+      description: Expected a JSON request body. Code unsupported_media_type.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InternalError:
+      description: Server operation failed. Code internal.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+  schemas:
+    CreateSession:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120, description: Requires non-whitespace text. }
+    Session:
+      type: object
+      required: [id, title, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        created_at: { type: string, format: date-time }
+    Channel:
+      type: string
+      description: Origin of the current submission.
+      enum: [desktop, android, telegram, cli, api]
+    CreateRun:
+      type: object
+      additionalProperties: false
+      required: [input, channel]
+      properties:
+        input: { type: string, minLength: 1, maxLength: 12000, description: Requires non-whitespace text. }
+        channel: { $ref: '#/components/schemas/Channel' }
+    RunStatus:
+      type: string
+      enum: [queued, running, cancelling, succeeded, failed, cancelled]
+    Run:
+      type: object
+      required: [id, session_id, input, channel, status, output, error, created_at, started_at, finished_at]
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        input: { type: string }
+        channel: { $ref: '#/components/schemas/Channel' }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        output:
+          type: [string, 'null']
+          description: Answer for a succeeded run.
+        error:
+          description: Populated for a failed run.
+          oneOf:
+            - $ref: '#/components/schemas/Problem'
+            - type: 'null'
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    SessionPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Session' }
+        next_cursor: { type: [string, 'null'] }
+    RunPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Run' }
+        next_cursor: { type: [string, 'null'] }
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: Stable machine-readable identifier. }
+        message: { type: string, description: Human-readable details. }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: '#/components/schemas/Problem' }

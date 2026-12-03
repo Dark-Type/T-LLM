@@ -1,0 +1,110 @@
+name: burmalda
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      BURMALDA_DOMAIN: ${BURMALDA_DOMAIN:?Set BURMALDA_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [public, client_api]
+    depends_on:
+      agent:
+        condition: service_healthy
+
+  agent:
+    build: .
+    restart: unless-stopped
+    stop_signal: SIGINT
+    env_file:
+      - path: ./.env.gateway
+        required: false
+    environment:
+      BURMALDA_API_TOKEN: ${BURMALDA_API_TOKEN:?Set BURMALDA_API_TOKEN in .env}
+      BURMALDA_BIND: 0.0.0.0:8080
+      BURMALDA_DB: /var/lib/burmalda/agent.sqlite3
+      BURMALDA_GATEWAY_URL: http://litellm:4000/v1
+      BURMALDA_MODEL: burmalda-chat
+      BURMALDA_MAX_OUTPUT_TOKENS: ${BURMALDA_MAX_OUTPUT_TOKENS:-2048}
+      BURMALDA_PROMPT_BYTES: ${BURMALDA_PROMPT_BYTES:-65536}
+      BURMALDA_MCP_SERVERS: ${BURMALDA_MCP_SERVERS:-[]}
+    volumes:
+      - agent_data:/var/lib/burmalda
+    networks: [client_api, model_api]
+    depends_on:
+      litellm:
+        condition: service_healthy
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.108.21@sha256:3feea1510aece7a1a867268a802559a800d3eaad56bd658fd4f917c15cac70e1
+    restart: unless-stopped
+    command: ["--config", "/etc/litellm/config.yaml", "--host", "0.0.0.0", "--port", "4000"]
+    environment:
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY in .env}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      BURMALDA_OPENAI_MODEL: ${BURMALDA_OPENAI_MODEL:-openai/gpt-5.4-mini}
+    volumes:
+      - ./deploy/litellm.yaml:/etc/litellm/config.yaml:ro
+    networks: [model_api, database, provider_egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:4000/health/readiness", timeout=3).close()
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 9
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_DB: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - gateway_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "litellm", "-d", "litellm"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  public:
+  client_api:
+    internal: true
+  model_api:
+    internal: true
+  database:
+    internal: true
+  provider_egress:
+
+volumes:
+  caddy_data:
+  caddy_config:
+  agent_data:
+  gateway_data:

@@ -1,0 +1,9 @@
+{$BURMALDA_DOMAIN} {
+	@agent path /healthz /v1/*
+	handle @agent {
+		reverse_proxy agent:8080
+	}
+	handle {
+		respond 404
+	}
+}
