@@ -1,0 +1,14 @@
+model_list:
+  - model_name: burmalda-local-chat
+    litellm_params:
+      model: os.environ/BURMALDA_OLLAMA_CHAT_MODEL
+      api_base: http://127.0.0.1:11434
+      temperature: 0
+  - model_name: burmalda-local-embedding
+    litellm_params:
+      model: ollama/all-minilm
+      api_base: http://127.0.0.1:11434
+
+litellm_settings:
+  request_timeout: 50
+  turn_off_message_logging: true

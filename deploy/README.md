@@ -93,6 +93,14 @@ To return to the default stack, unset `COMPOSE_FILE` and repeat the local startu
 
 ## Workspace sandbox
 
+### Native workspace and Windows PowerShell
+
+Run the Rust backend on loopback and set `BURMALDA_WORKSPACE_ROOT` to a dedicated directory on that host. The native workspace follows `AGENTS.md`, exposes skill metadata, and checks the file hash again after edit approval. Select one of `BURMALDA_WORKSPACE_ROOT`, `BURMALDA_SANDBOX_MCP_URL`, or `BURMALDA_LOCAL_WORKSPACE_IMAGE`. To create a file on a desktop connected to a hosted backend, use the [client file review](clients.md#save-a-file-on-the-desktop-device).
+
+For POSIX shell jobs, set `BURMALDA_LINUX_SHELL_IMAGE` to a locally available Linux image with `sh`, `tar`, and `base64`. For PowerShell 7, use a Windows host with a Windows Docker engine and Hyper-V isolation. Set `BURMALDA_WINDOWS_SHELL_IMAGE` to a compatible local image with PowerShell 7 at `C:\Program Files\powershell\pwsh.exe`. Use `BURMALDA_WINDOWS_DOCKER_ENDPOINT` when targeting a specific local named pipe. Set `BURMALDA_TOOL_TIMEOUT_SECONDS` high enough for container startup and cleanup. Shell jobs ask for approval of the command and any input files, then copy the selected files into a network-disabled disposable container.
+
+### Local folder reads and Linux runner
+
 For a native macOS or Linux backend listening on loopback, the local folder reader can ask for the folder named in a message. Build the sandbox image, then set these variables in the backend's environment.
 
 ```sh

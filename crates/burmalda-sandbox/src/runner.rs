@@ -146,6 +146,7 @@ impl Runner {
                     command,
                     network: self.network.into(),
                     timeout_seconds: timeout_seconds.unwrap_or(DEFAULT_JOB_SECONDS),
+                    input_files: vec![],
                 }
             }
             _ => {

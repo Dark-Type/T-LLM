@@ -238,6 +238,7 @@ impl ToolSet for WorkspaceRun {
                     command: command.into(),
                     network: "none".into(),
                     timeout_seconds,
+                    input_files: vec![],
                     destructive: burmalda_contracts::destructive_command(command),
                 },
                 binding: None,

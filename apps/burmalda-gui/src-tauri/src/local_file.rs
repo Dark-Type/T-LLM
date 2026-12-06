@@ -120,6 +120,31 @@ mod desktop {
         if !file.valid() {
             return Err(invalid());
         }
+        #[cfg(windows)]
+        {
+            let stem = file
+                .name
+                .split('.')
+                .next()
+                .unwrap_or_default()
+                .trim_end()
+                .to_ascii_uppercase();
+            if matches!(
+                stem.as_str(),
+                "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+            ) || stem
+                .strip_prefix("COM")
+                .or_else(|| stem.strip_prefix("LPT"))
+                .is_some_and(|suffix| {
+                    matches!(
+                        suffix,
+                        "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                    )
+                })
+            {
+                return Err(invalid());
+            }
+        }
         let folder = if file.folder == "~/Desktop" {
             app.path().desktop_dir().map_err(|_| invalid())?
         } else if let Some(rest) = file.folder.strip_prefix("~/") {

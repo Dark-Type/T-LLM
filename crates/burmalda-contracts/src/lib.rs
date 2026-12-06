@@ -288,6 +288,8 @@ pub enum ApprovalAction {
         command: String,
         network: String,
         timeout_seconds: u64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        input_files: Vec<String>,
         #[serde(default)]
         destructive: bool,
     },
@@ -414,8 +416,14 @@ pub fn destructive_command(command: &str) -> bool {
                 | "chmod"
                 | "chown"
                 | "-delete"
-                | "Remove-Item"
-        )
+        ) || [
+            "Remove-Item",
+            "Clear-Content",
+            "Format-Volume",
+            "Remove-Partition",
+        ]
+        .iter()
+        .any(|cmdlet| word.eq_ignore_ascii_case(cmdlet))
     }) || (words.contains(&"git")
         && (words.contains(&"clean") || (words.contains(&"reset") && words.contains(&"--hard"))))
 }

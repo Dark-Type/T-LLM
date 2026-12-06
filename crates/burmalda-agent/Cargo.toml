@@ -23,8 +23,15 @@ rrule = "0.14"
 rusqlite = { version = "0.41", features = ["bundled", "uuid"] }
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 subtle = "2"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true
+cap-std = "4.0.3"
+yaml_serde = "0.10.7"
+tar = { version = "0.4", default-features = false }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"

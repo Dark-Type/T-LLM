@@ -8,7 +8,7 @@ Rust agent service and API v1 for the macOS, Linux, Windows, and Android clients
 
 This slice implements the agent loop, native function calling, the LiteLLM adapter, MCP tool discovery and calls over Streamable HTTP, the `clock_utc` tool, and a persistent session history and run queue in SQLite. The agent summarizes older turns and retrieves relevant owner messages with vector search. The optional Docker workspace runner supplies sandboxed file and Bash tools.
 
-The Rust CLI, owner-only Telegram bot, and Tauri GUI use the same server sessions and run queue. The GUI targets macOS, Linux, Windows, and Android. [Client setup and smoke tests](deploy/clients.md)
+The Rust CLI, owner-only Telegram bot, and Tauri GUI use the same server sessions and run queue. A chat can request an exact file save on the device running the desktop app, including when the backend is hosted. The GUI targets macOS, Linux, Windows, and Android. [Client setup and smoke tests](deploy/clients.md)
 
 The integration tools use private SearXNG search, scheduled Telegram reminders, Google Calendar, external iCalendar feeds, and GitHub REST lookups. [Integration setup and verification](deploy/integrations.md)
 
@@ -44,6 +44,9 @@ Set the same variables with `$env:VARIABLE = 'value'` on PowerShell. Reuse your 
 | `BURMALDA_RUN_TIMEOUT_SECONDS` | `900` | Run deadline from claim through discovery, model calls, and tools |
 | `BURMALDA_MAX_OUTPUT_TOKENS` | `2048` | Maximum output tokens requested per model completion |
 | `BURMALDA_MCP_SERVERS` | `[]` | Array of server configurations with an explicit tool allowlist |
+| `BURMALDA_WORKSPACE_ROOT` | Unset | Dedicated writable workspace for a native loopback backend. |
+| `BURMALDA_WINDOWS_SHELL_IMAGE` | Unset | Local Windows image for approved, isolated PowerShell 7 jobs. |
+| `BURMALDA_LINUX_SHELL_IMAGE` | Unset | Local Linux image for approved POSIX shell jobs. |
 
 For example, register an MCP server using the following value for `BURMALDA_MCP_SERVERS`. Each entry can also include a `bearer_token`. Grant `external-mcp` for a run to use its allowlisted tools. [Security audit and deployment checks](deploy/security.md)
 

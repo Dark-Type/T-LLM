@@ -46,10 +46,15 @@ async fn serve() -> Result<(), Box<dyn Error + Send + Sync>> {
         "BURMALDA_GATEWAY_TIMEOUT_SECONDS",
         60,
     )?));
-    let embedding_alias = env_or("BURMALDA_EMBEDDING_ALIAS", "")?;
+    let legacy_embedding = env_or("BURMALDA_EMBEDDING_MODEL", "")?;
+    let embedding_alias = env_or("BURMALDA_EMBEDDING_ALIAS", &legacy_embedding)?;
     if !embedding_alias.is_empty() {
-        gateway =
-            gateway.with_embeddings(embedding_alias, required("BURMALDA_EMBEDDING_MODEL_ID")?);
+        let model_id = if legacy_embedding.is_empty() {
+            required("BURMALDA_EMBEDDING_MODEL_ID")?
+        } else {
+            env_or("BURMALDA_EMBEDDING_MODEL_ID", &legacy_embedding)?
+        };
+        gateway = gateway.with_embeddings(embedding_alias, model_id);
     }
     let vision_alias = env_or("BURMALDA_VISION_ALIAS", "")?;
     if !vision_alias.is_empty() {
@@ -136,6 +141,13 @@ async fn serve() -> Result<(), Box<dyn Error + Send + Sync>> {
     let tools: Box<dyn burmalda_agent::agent::ToolProvider> =
         Box::new(IntegratedTools::new(connector, integrations.clone()));
     let local_image = env_or("BURMALDA_LOCAL_WORKSPACE_IMAGE", "")?;
+    let native_workspace = env_or("BURMALDA_WORKSPACE_ROOT", "")?;
+    let linux_shell_image = env_or("BURMALDA_LINUX_SHELL_IMAGE", "")?;
+    let windows_shell_image = env_or("BURMALDA_WINDOWS_SHELL_IMAGE", "")?;
+    let windows_docker_endpoint = env_or("BURMALDA_WINDOWS_DOCKER_ENDPOINT", "")?;
+    if !native_workspace.is_empty() && (fixed_workspace || !local_image.is_empty()) {
+        return Err("Configure one workspace provider at a time.".into());
+    }
     let tools = if local_image.is_empty() {
         tools
     } else {
@@ -158,6 +170,26 @@ async fn serve() -> Result<(), Box<dyn Error + Send + Sync>> {
         }
         #[cfg(not(unix))]
         return Err("Local folder approval requires a Unix backend.".into());
+    };
+    let tools: Box<dyn burmalda_agent::agent::ToolProvider> = if native_workspace.is_empty()
+        && linux_shell_image.is_empty()
+        && windows_shell_image.is_empty()
+    {
+        tools
+    } else {
+        if !listener.local_addr()?.ip().is_loopback() {
+            return Err("Native workspace and shell tools require a loopback backend.".into());
+        }
+        Box::new(
+            burmalda_agent::native_workspace::NativeTools::new(
+                tools,
+                (!native_workspace.is_empty()).then(|| std::path::Path::new(&native_workspace)),
+                (!linux_shell_image.is_empty()).then_some(&linux_shell_image),
+                (!windows_shell_image.is_empty()).then_some(&windows_shell_image),
+                (!windows_docker_endpoint.is_empty()).then_some(&windows_docker_endpoint),
+            )
+            .await?,
+        )
     };
     let local_ble = env_or("BURMALDA_LOCAL_BLE_DRIVER", "")?;
     let tools: Box<dyn burmalda_agent::agent::ToolProvider> = if local_ble.is_empty() {

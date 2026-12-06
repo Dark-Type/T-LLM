@@ -351,13 +351,60 @@ paths:
         '403': { $ref: '#/components/responses/ControlTokenRequired' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Approval expired, was voided, or already has a different decision. Code approval_closed.
+          description: Approval expired, was voided, or needs the desktop app to perform a local file save.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '413': { $ref: '#/components/responses/TooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /v1/runs/{run_id}/approvals/{approval_id}/local-file/claim:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/ApprovalId'
+    post:
+      operationId: claimLocalFileSave
+      description: Consume one pending local file approval and return the exact proposal with a single-use lease. Only call after the owner reviews the request on the desktop device.
+      responses:
+        '200':
+          description: File save authorized on the claiming desktop.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lease, expires_at_ms, file]
+                properties:
+                  lease: { type: string, format: uuid }
+                  expires_at_ms: { type: integer, format: int64 }
+                  file: { $ref: '#/components/schemas/ClientFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/runs/{run_id}/approvals/{approval_id}/local-file/result:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/ApprovalId'
+    post:
+      operationId: reportLocalFileSave
+      description: Report the outcome using the lease returned by the claim. Retrying the same result is idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lease, outcome]
+              properties:
+                lease: { type: string, format: uuid }
+                outcome: { type: string, enum: [saved, already_exists, permission_denied, unavailable] }
+      responses:
+        '200':
+          description: The outcome was accepted.
+          content:
+            application/json:
+              schema: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     OwnerBearer:
@@ -365,6 +412,11 @@ components:
       scheme: bearer
       description: Server-issued owner token independent of the gateway credential.
   parameters:
+    ApprovalId:
+      in: path
+      name: approval_id
+      required: true
+      schema: { type: string, format: uuid }
     ControlToken:
       in: header
       name: X-Burmalda-Control-Token
@@ -395,7 +447,7 @@ components:
         Send a comma-separated list of distinct scopes or the single value ask. In ask mode the model
         can propose configured tools for owner approval. Local folder approval allows subsequent
         reads within that folder for the current run.
-        Valid scopes are workspace-read, workspace-write, workspace-shell, web-search, calendar-read,
+        Valid scopes are workspace-read, workspace-write, workspace-shell, client-file, web-search, calendar-read,
         github-read, reminder, external-mcp, cubetouch, lights, and ble-devices.
         The mode or scope set is part of the idempotency request. Scope order is immaterial.
       schema: { type: string, minLength: 1, maxLength: 160 }
@@ -464,6 +516,14 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
   schemas:
+    ClientFile:
+      type: object
+      additionalProperties: false
+      required: [folder, name, text]
+      properties:
+        folder: { type: string, minLength: 1, maxLength: 1024 }
+        name: { type: string, minLength: 1, maxLength: 240 }
+        text: { type: string, maxLength: 8192, description: UTF-8 text limited to 8 KiB. }
     CreateSession:
       type: object
       additionalProperties: false
@@ -596,6 +656,11 @@ components:
                 after: { type: string }
                 expected_sha256: { type: [string, 'null'] }
             - type: object
+              required: [kind, file]
+              properties:
+                kind: { const: client_file_create }
+                file: { $ref: '#/components/schemas/ClientFile' }
+            - type: object
               required: [kind, workspace, cwd, command, network, timeout_seconds]
               properties:
                 kind: { const: shell_command }
@@ -603,7 +668,10 @@ components:
                 cwd: { type: string }
                 command: { type: string }
                 network: { type: string, enum: [none, bridge] }
-                timeout_seconds: { type: integer, minimum: 1, maximum: 20 }
+                timeout_seconds: { type: integer, minimum: 1, maximum: 120 }
+                input_files:
+                  type: array
+                  items: { type: string }
                 destructive: { type: boolean, default: false }
             - type: object
               required: [kind, due_at, message, telegram_chat_id, telegram_bot_id, provider_base]

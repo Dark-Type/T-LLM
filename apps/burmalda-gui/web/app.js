@@ -270,7 +270,7 @@ function actionReview(action) {
       return ["Save this file on your device?", [["Folder", action.file.folder], ["File", action.file.name]], true];
     case "shell_command":
       return [action.destructive ? "Review destructive command" : "Run this command in the sandbox?",
-        [["Command", action.command], ["Folder", action.cwd], ["Network", action.network], ["Time limit", action.timeout_seconds + " seconds"]]];
+        [["Command", action.command], ["Folder", action.cwd], ["Input files", action.input_files?.join("\n")], ["Network", action.network], ["Time limit", action.timeout_seconds + " seconds"]]];
     case "reminder":
       return ["Schedule a Telegram reminder?",
         [["Message", action.message], ["When", new Date(action.due_at).toLocaleString()], ["Telegram chat", action.telegram_chat_id]]];

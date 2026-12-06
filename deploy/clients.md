@@ -273,6 +273,10 @@ Measured on an Apple M3 Pro with 18 GiB of unified memory, native Ollama 0.40.21
 
 All three runs read the image-only code, proposed the exact text entry, and applied it after approval. Timing uses automated fixture approval and excludes human review and the macOS picker.
 
+## Save a file on the desktop device
+
+Ask Adlamrub to create a text file on your Desktop or in a folder you name. Review the folder, file name, and contents, then use **Save once** in the desktop app. The app creates the file on that computer and the assistant waits for its report. If a file already exists, choose another name. A Telegram or CLI task can request the same review. Open its conversation on the intended computer to save the file. Telegram only offers tools automatically for a direct message from the owner.
+
 ## Verify the handoff
 
 The smoke test starts the real Rust backend, CLI, and bot against local Telegram and gateway fixtures. It checks owner filtering, retries, shared session history, status polling, cancellation, and reconnect. Each GUI lane runs the same steps in the platform's actual WebView before packaging its build. [Client CI workflow](../.github/workflows/channels.yaml)

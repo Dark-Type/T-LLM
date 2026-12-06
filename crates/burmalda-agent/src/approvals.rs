@@ -28,6 +28,9 @@ pub(crate) fn required(name: &str) -> bool {
         name,
         "workspace_request_folder"
             | crate::client_file::TOOL
+            | crate::workspace::EDIT
+            | crate::sandbox::LINUX_TOOL
+            | crate::sandbox::WINDOWS_TOOL
             | "mcp__workspace__write_text"
             | "mcp__workspace__run_shell"
             | "reminder_schedule"
@@ -304,6 +307,7 @@ mod tests {
                     workspace: "/fixture".into(),
                     cwd: ".".into(),
                     command: command.into(),
+                    input_files: vec![],
                     network: "none".into(),
                     timeout_seconds: 10,
                     destructive: false,

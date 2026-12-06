@@ -10,10 +10,14 @@ pub mod local_ble;
 #[cfg(unix)]
 pub mod local_workspace;
 pub mod mcp;
+pub mod native_workspace;
 mod registry;
 mod reminders;
+mod sandbox;
+mod skills;
 pub mod store;
 pub mod telemetry;
 mod transport;
 pub mod voice;
 pub mod worker;
+mod workspace;
