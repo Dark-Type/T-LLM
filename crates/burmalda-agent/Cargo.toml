@@ -7,16 +7,24 @@ rust-version.workspace = true
 [dependencies]
 async-trait = "0.1"
 axum = "0.8"
+base64 = "0.22"
 burmalda-contracts = { path = "../burmalda-contracts" }
 eventsource-stream = "0.2"
 futures-util = "0.3"
+jsonschema = { version = "0.64.1", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
-rusqlite = { version = "0.38", features = ["bundled", "uuid"] }
+chrono-tz = "0.10"
+ical = { version = "0.11", default-features = false, features = ["ical"] }
+opentelemetry = { version = "0.33", default-features = false, features = ["trace", "futures"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls", "stream"] }
+rrule = "0.14"
+rusqlite = { version = "0.41", features = ["bundled", "uuid"] }
 serde.workspace = true
 serde_json.workspace = true
 subtle = "2"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true

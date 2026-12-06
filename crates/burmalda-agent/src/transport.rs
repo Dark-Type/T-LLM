@@ -25,7 +25,11 @@ pub(crate) fn endpoint(url: &str) -> Result<Url, &'static str> {
         .ok_or("expected an HTTP(S) endpoint URL without user information or a fragment")
 }
 
-pub(crate) async fn body_json(mut response: Response, limit: usize) -> Result<Value, ()> {
+pub(crate) async fn body_json(response: Response, limit: usize) -> Result<Value, ()> {
+    serde_json::from_slice(&body_bytes(response, limit).await?).map_err(|_| ())
+}
+
+pub(crate) async fn body_bytes(mut response: Response, limit: usize) -> Result<Vec<u8>, ()> {
     let mut data = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
         if chunk.len() > limit - data.len() {
@@ -33,5 +37,5 @@ pub(crate) async fn body_json(mut response: Response, limit: usize) -> Result<Va
         }
         data.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&data).map_err(|_| ())
+    Ok(data)
 }

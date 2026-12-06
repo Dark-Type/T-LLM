@@ -1,52 +1,197 @@
-use std::{env, error::Error, sync::Arc};
+use std::{env, error::Error, sync::Arc, time::Duration};
 
 use burmalda_agent::{
-    agent::{Agent, ContextLimits},
+    agent::{Agent, ContextLimits, ExecutionLimits},
+    computer::FakeAdapter,
     gateway::LiteLlmGateway,
     http,
-    mcp::McpConnector,
+    integrations::{IntegratedTools, Integrations},
+    mcp::{McpConfig, McpConnector},
     store::Store,
-    worker,
+    telemetry, worker,
 };
 use tokio::{net::TcpListener, sync::Notify};
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     tracing_subscriber::fmt()
         .json()
         .with_writer(std::io::stderr)
         .init();
+    let telemetry = telemetry::install()?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    let result = runtime.block_on(serve());
+    if let Some(provider) = telemetry
+        && let Err(error) = provider.shutdown_with_timeout(Duration::from_secs(5))
+    {
+        tracing::warn!(%error, "trace export shutdown did not finish");
+    }
+    result
+}
+
+async fn serve() -> Result<(), Box<dyn Error + Send + Sync>> {
     let token: Arc<str> = required("BURMALDA_API_TOKEN")?.into();
     if token.len() < 32 || !token.bytes().all(|byte| byte.is_ascii_graphic()) {
         return Err("BURMALDA_API_TOKEN must be at least 32 visible ASCII characters".into());
     }
-    let gateway = LiteLlmGateway::new(
+    let mut gateway = LiteLlmGateway::new(
         &required("BURMALDA_GATEWAY_URL")?,
         required("BURMALDA_GATEWAY_KEY")?,
         required("BURMALDA_MODEL")?,
         positive("BURMALDA_MAX_OUTPUT_TOKENS", 2048)?,
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(|error| error.to_string())?
+    .with_request_timeout(Duration::from_secs(positive(
+        "BURMALDA_GATEWAY_TIMEOUT_SECONDS",
+        60,
+    )?));
+    let embedding_alias = env_or("BURMALDA_EMBEDDING_ALIAS", "")?;
+    if !embedding_alias.is_empty() {
+        gateway =
+            gateway.with_embeddings(embedding_alias, required("BURMALDA_EMBEDDING_MODEL_ID")?);
+    }
+    let vision_alias = env_or("BURMALDA_VISION_ALIAS", "")?;
+    if !vision_alias.is_empty() {
+        gateway = gateway.with_local_vision(&vision_alias)?;
+    }
+    let voice = if env_or("BURMALDA_VOICE_ENABLED", "false")?.parse()? {
+        Some(Arc::new(burmalda_agent::voice::VoiceGateway::new(
+            &required("BURMALDA_GATEWAY_URL")?,
+            required("BURMALDA_GATEWAY_KEY")?,
+        )?))
+    } else {
+        None
+    };
     let mut limits = ContextLimits::default();
     limits.prompt_bytes = positive("BURMALDA_PROMPT_BYTES", limits.prompt_bytes)?;
-    let connectors = env_or("BURMALDA_MCP_SERVERS", "[]")?;
-    let connector = McpConnector::new(
-        serde_json::from_str(&connectors)
-            .map_err(|_| "BURMALDA_MCP_SERVERS must be an array of MCP server settings")?,
-    )
-    .map_err(|error| error.to_string())?;
+    let defaults = ExecutionLimits::default();
+    let execution_limits = ExecutionLimits {
+        tool_timeout: Duration::from_secs(positive(
+            "BURMALDA_TOOL_TIMEOUT_SECONDS",
+            defaults.tool_timeout.as_secs(),
+        )?),
+        run_timeout: Duration::from_secs(positive(
+            "BURMALDA_RUN_TIMEOUT_SECONDS",
+            defaults.run_timeout.as_secs(),
+        )?),
+    };
+    let mut connectors: Vec<McpConfig> =
+        serde_json::from_str(&env_or("BURMALDA_MCP_SERVERS", "[]")?)
+            .map_err(|_| "BURMALDA_MCP_SERVERS must be an array of MCP server settings")?;
+    let workspace_url = env_or("BURMALDA_SANDBOX_MCP_URL", "")?;
+    let fixed_workspace = !workspace_url.is_empty();
+    if fixed_workspace {
+        connectors.push(McpConfig::workspace(
+            workspace_url,
+            required("BURMALDA_SANDBOX_TOKEN")?,
+        ));
+    }
+    let connector = McpConnector::new(connectors).map_err(|error| error.to_string())?;
     let listener = TcpListener::bind(env_or("BURMALDA_BIND", "127.0.0.1:8080")?).await?;
-    let store = Store::open(env_or("BURMALDA_DB", "burmalda.sqlite3")?)?;
+    let mut store = Store::open(env_or("BURMALDA_DB", "burmalda.sqlite3")?)?;
+    let simulated = env_or("BURMALDA_COMPUTER_FIXTURE", "false")?;
+    let mac_socket = env_or("BURMALDA_MAC_CONTROL_SOCKET", "")?;
+    let desktop = env_or("BURMALDA_DESKTOP_COMPANION", "")?;
+    if !desktop.is_empty() {
+        if simulated != "false"
+            || !mac_socket.is_empty()
+            || !listener.local_addr()?.ip().is_loopback()
+        {
+            return Err("The desktop companion requires a loopback API and exclusive computer adapter configuration".into());
+        }
+        #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+        {
+            let command: Vec<String> = serde_json::from_str(&desktop)
+                .map_err(|_| "BURMALDA_DESKTOP_COMPANION must be a JSON array")?;
+            store = store.with_computer_adapter(Arc::new(
+                burmalda_agent::computer::desktop::DesktopAdapter::start(&command)?,
+            ));
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+        return Err("BURMALDA_DESKTOP_COMPANION requires a native desktop backend".into());
+    }
+    if !mac_socket.is_empty() {
+        if simulated != "false" || !listener.local_addr()?.ip().is_loopback() {
+            return Err(
+                "macOS computer control requires a loopback API and the simulated adapter disabled"
+                    .into(),
+            );
+        }
+        #[cfg(target_os = "macos")]
+        {
+            store = store.with_computer_adapter(Arc::new(
+                burmalda_agent::computer::macos::MacAdapter::new(mac_socket)?,
+            ));
+        }
+        #[cfg(not(target_os = "macos"))]
+        return Err("BURMALDA_MAC_CONTROL_SOCKET requires a native macOS backend".into());
+    }
+    match simulated.as_str() {
+        "true" => store = store.with_computer_adapter(Arc::new(FakeAdapter::default())),
+        "false" => {}
+        _ => return Err("BURMALDA_COMPUTER_FIXTURE must be true or false".into()),
+    }
+    let integrations = Arc::new(Integrations::from_env(store.clone())?);
+    let tools: Box<dyn burmalda_agent::agent::ToolProvider> =
+        Box::new(IntegratedTools::new(connector, integrations.clone()));
+    let local_image = env_or("BURMALDA_LOCAL_WORKSPACE_IMAGE", "")?;
+    let tools = if local_image.is_empty() {
+        tools
+    } else {
+        if fixed_workspace || !listener.local_addr()?.ip().is_loopback() {
+            return Err(
+                "Local folder approval requires a loopback backend and no fixed workspace.".into(),
+            );
+        }
+        #[cfg(unix)]
+        {
+            Box::new(
+                burmalda_agent::local_workspace::LocalWorkspace::new(
+                    tools,
+                    &local_image,
+                    required("BURMALDA_SANDBOX_UID")?.parse()?,
+                    required("BURMALDA_SANDBOX_GID")?.parse()?,
+                )
+                .await?,
+            )
+        }
+        #[cfg(not(unix))]
+        return Err("Local folder approval requires a Unix backend.".into());
+    };
+    let local_ble = env_or("BURMALDA_LOCAL_BLE_DRIVER", "")?;
+    let tools: Box<dyn burmalda_agent::agent::ToolProvider> = if local_ble.is_empty() {
+        tools
+    } else {
+        if !listener.local_addr()?.ip().is_loopback() {
+            return Err("The local Bluetooth companion requires a loopback backend.".into());
+        }
+        Box::new(burmalda_agent::local_ble::LocalBle::new(
+            tools,
+            local_ble.into(),
+            integrations.cubetouch_enabled(),
+        )?)
+    };
     let wake = Arc::new(Notify::new());
-    let agent = Agent::new(Arc::new(gateway), limits);
-    tracing::info!(address = %listener.local_addr()?, "бурмалда API listening");
-    let server = axum::serve(listener, http::router(store.clone(), token, wake.clone()))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        });
+    let agent = Agent::new(Arc::new(gateway), limits).with_execution_limits(execution_limits);
+    tracing::info!(address = %listener.local_addr()?, "adlamrub API listening");
+    let server = axum::serve(
+        listener,
+        http::router_with_integrations(
+            store.clone(),
+            token,
+            wake.clone(),
+            voice,
+            integrations.cubetouch_enabled(),
+        ),
+    )
+    .with_graceful_shutdown(async {
+        let _ = tokio::signal::ctrl_c().await;
+    });
     tokio::select! {
         result = server => result?,
-        result = worker::work(&store, &agent, &connector, &wake) => result?,
+        result = worker::work(&store, &agent, tools.as_ref(), &wake) => result?,
+        result = integrations.run_scheduler() => result?,
     }
     Ok(())
 }

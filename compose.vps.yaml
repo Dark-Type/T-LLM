@@ -1,0 +1,59 @@
+name: burmalda-vps
+
+services:
+  caddy:
+    profiles: [local-model]
+
+  ollama:
+    profiles: [local-model]
+
+  ollama-init:
+    profiles: [local-model]
+
+  agent:
+    image: adlamrub-vps-agent:local
+    env_file: !override
+      - path: ./.env.gateway.vps
+        required: false
+    environment:
+      BURMALDA_MAX_OUTPUT_TOKENS: "1024"
+      BURMALDA_PROMPT_BYTES: "16384"
+      BURMALDA_GATEWAY_TIMEOUT_SECONDS: "45"
+      BURMALDA_RUN_TIMEOUT_SECONDS: "180"
+      BURMALDA_EMBEDDING_MODEL_ID: openai/text-embedding-3-small
+    networks: !override
+      client_api:
+        ipv4_address: 172.30.254.2
+      model_api: {}
+    logging:
+      driver: local
+
+  litellm:
+    env_file:
+      - path: ./.env.openai
+        required: false
+        format: raw
+    environment:
+      LITELLM_LOCAL_MODEL_COST_MAP: "true"
+      BURMALDA_OLLAMA_URL: !reset null
+      BURMALDA_LITELLM_MODEL: !reset null
+      BURMALDA_LITELLM_EMBEDDING_MODEL: !reset null
+    volumes: !override
+      - ./deploy/litellm.vps.yaml:/etc/litellm/config.yaml:ro
+    networks: !override [model_api, database, provider_egress]
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: local
+
+  postgres:
+    logging:
+      driver: local
+
+networks:
+  client_api:
+    ipam:
+      config:
+        - subnet: 172.30.254.0/29
+  provider_egress:

@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: бурмалда Agent API
+  title: adlamrub Agent API
   version: 1.0.0
   description: |
     Single-owner asynchronous API shared by desktop, Android, Telegram, and CLI.
@@ -17,6 +17,52 @@ servers:
 security:
   - OwnerBearer: []
 paths:
+  /v1/integrations/cubetouch:
+    get:
+      operationId: cubeTouchConfigured
+      responses:
+        '200':
+          description: Whether CubeTouch press is configured on the backend.
+          content:
+            application/json:
+              schema: { type: boolean }
+  /v1/audio/transcriptions:
+    get:
+      operationId: voiceAvailable
+      responses:
+        '200':
+          description: Whether this backend has local transcription enabled.
+          content:
+            application/json:
+              schema: { type: boolean }
+    post:
+      operationId: transcribeAudio
+      requestBody:
+        required: true
+        content:
+          audio/wav:
+            schema:
+              type: string
+              format: binary
+              description: Canonical mono 16 kHz signed 16-bit PCM WAV. Duration 0.1 to 30 seconds. Maximum 960044 bytes.
+      responses:
+        '200':
+          description: Editable transcript. Audio does not create a run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string, maxLength: 4000 }
+        '400': { description: Unsupported WAV format or duration. }
+        '401': { description: Owner authorization required. }
+        '404': { description: Local voice input is disabled. }
+        '408': { description: Upload expired. }
+        '413': { description: Recording exceeds the upload limit. }
+        '415': { description: Request content type must be audio/wav. }
+        '429': { description: Another transcription is in progress. }
+        '502': { description: The speech gateway did not return a transcript. }
   /healthz:
     get:
       operationId: health
@@ -109,6 +155,7 @@ paths:
       operationId: submitRun
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ToolAccess'
       requestBody:
         required: true
         content:
@@ -133,6 +180,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/TooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/QueueFull' }
         '500': { $ref: '#/components/responses/InternalError' }
   /v1/runs/{run_id}:
     parameters:
@@ -156,8 +204,9 @@ paths:
       operationId: cancelRun
       description: |
         A queued run becomes cancelled immediately. A running run becomes cancelling
-        and stops at a checkpoint. Completed tool effects persist.
-        Repeated calls return the current state, including an existing terminal state.
+        while the worker stops waiting locally and releases its tool resources.
+        In-flight external tool effects may still complete. Repeated calls return
+        the current state, including an existing terminal state.
       responses:
         '200':
           description: Run snapshot after the cancellation request.
@@ -168,6 +217,147 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /v1/control/targets:
+    get:
+      operationId: listControlTargets
+      responses:
+        '200':
+          description: Targets available for explicit selection. An empty list indicates no available adapter targets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ControlTarget' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/sessions/{session_id}/computer-runs:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      operationId: submitComputerRun
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - in: header
+          name: X-Burmalda-Control-Token
+          required: true
+          description: Client-generated per-run secret. Preserve it across retries and keep it in memory.
+          schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateComputerRun' }
+      responses:
+        '202':
+          description: Run and its fixed control session. Replaying a closed run never grants control again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComputerRun' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ControlTokenRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429':
+          description: The run queue or control session limit was reached. Code queue_full or control_capacity.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: Computer use is unavailable. Code control_unavailable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /v1/runs/{run_id}/control:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: getControlSession
+      responses:
+        '200': { $ref: '#/components/responses/ControlSessionView' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/runs/{run_id}/control/stop:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      operationId: stopControlSession
+      description: Revoke pending input and request cancellation. The owner can repeat Stop.
+      responses:
+        '200': { $ref: '#/components/responses/ControlSessionView' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/runs/{run_id}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: listRunApprovals
+      description: Exact actions for review and recorded decisions, in creation order. Computer-use runs show only the current in-memory review.
+      parameters:
+        - $ref: '#/components/parameters/ControlToken'
+      responses:
+        '200':
+          description: Approval records for the run.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Approval' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ControlTokenRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /v1/runs/{run_id}/approvals/{approval_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+      - in: path
+        name: approval_id
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: decideRunApproval
+      description: Record one irreversible decision on the stored action. Repeating the same decision is idempotent while it remains recorded.
+      parameters:
+        - $ref: '#/components/parameters/ControlToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, deny] }
+                confirm_destructive:
+                  type: boolean
+                  default: false
+                  description: Set to true only after reviewing and explicitly acknowledging a destructive shell command.
+      responses:
+        '200':
+          description: Recorded decision. A consumed approval does not indicate whether the tool succeeded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ControlTokenRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Approval expired, was voided, or already has a different decision. Code approval_closed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     OwnerBearer:
@@ -175,6 +365,11 @@ components:
       scheme: bearer
       description: Server-issued owner token independent of the gateway credential.
   parameters:
+    ControlToken:
+      in: header
+      name: X-Burmalda-Control-Token
+      description: Required for computer input review and decisions. Use the token supplied at submission.
+      schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
     SessionId:
       in: path
       name: session_id
@@ -192,6 +387,19 @@ components:
       description: Scoped to session creation or to run submission within one session.
       schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
       example: 95b56234-e54e-4336-bbc2-ee5dc6239cee
+    ToolAccess:
+      in: header
+      name: X-Burmalda-Tool-Access
+      description: >-
+        Explicit owner authorization for configured tools on this run only. Omit for chat and the UTC clock.
+        Send a comma-separated list of distinct scopes or the single value ask. In ask mode the model
+        can propose configured tools for owner approval. Local folder approval allows subsequent
+        reads within that folder for the current run.
+        Valid scopes are workspace-read, workspace-write, workspace-shell, web-search, calendar-read,
+        github-read, reminder, external-mcp, cubetouch, lights, and ble-devices.
+        The mode or scope set is part of the idempotency request. Scope order is immaterial.
+      schema: { type: string, minLength: 1, maxLength: 160 }
+      example: workspace-read,workspace-write,workspace-shell
     Cursor:
       in: query
       name: cursor
@@ -202,6 +410,16 @@ components:
       name: limit
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
   responses:
+    ControlSessionView:
+      description: Current control session metadata.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ControlSession' }
+    ControlTokenRequired:
+      description: Missing or invalid proof for this control session. Code control_token_required.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     InvalidRequest:
       description: Invalid ID, header, query or JSON body. Code invalid_request.
       content:
@@ -232,6 +450,11 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
     UnsupportedMediaType:
       description: Expected a JSON request body. Code unsupported_media_type.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    QueueFull:
+      description: The 64-slot pending run queue is full. Identical replays still return 202. Code queue_full.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -268,6 +491,176 @@ components:
     RunStatus:
       type: string
       enum: [queued, running, cancelling, succeeded, failed, cancelled]
+    ControlSelection:
+      type: object
+      additionalProperties: false
+      required: [device_id, target_id]
+      properties:
+        device_id: { type: string, format: uuid }
+        target_id: { type: string, format: uuid }
+    ControlTarget:
+      type: object
+      required: [device_id, target_id, device_label, window_label, simulated]
+      properties:
+        device_id: { type: string, format: uuid }
+        target_id: { type: string, format: uuid }
+        device_label: { type: string }
+        window_label: { type: string }
+        simulated: { type: boolean }
+    CreateComputerRun:
+      type: object
+      additionalProperties: false
+      required: [input, channel, selection]
+      properties:
+        input: { type: string, minLength: 1, maxLength: 12000 }
+        channel: { $ref: '#/components/schemas/Channel' }
+        selection: { $ref: '#/components/schemas/ControlSelection' }
+    ControlSession:
+      type: object
+      required: [id, run_id, target, expires_at, status]
+      properties:
+        id: { type: string, format: uuid }
+        run_id: { type: string, format: uuid }
+        target: { $ref: '#/components/schemas/ControlTarget' }
+        expires_at: { type: string, format: date-time }
+        status: { type: string, enum: [active, stopped] }
+    ComputerRun:
+      type: object
+      required: [run, control]
+      properties:
+        run: { $ref: '#/components/schemas/Run' }
+        control: { $ref: '#/components/schemas/ControlSession' }
+    ControlElement:
+      type: object
+      required: [id, role, label, value, supported_inputs]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [button, text_field, label] }
+        label: { type: string }
+        value: { type: [string, 'null'] }
+        supported_inputs:
+          type: array
+          items: { type: string, enum: [click, type_text] }
+    ControlObservation:
+      type: object
+      required: [snapshot_id, selection, elements]
+      properties:
+        snapshot_id: { type: string, format: uuid }
+        selection: { $ref: '#/components/schemas/ControlSelection' }
+        elements:
+          type: array
+          maxItems: 32
+          items: { $ref: '#/components/schemas/ControlElement' }
+    ControlProposal:
+      type: object
+      additionalProperties: false
+      required: [snapshot_id, element_id, input]
+      properties:
+        snapshot_id: { type: string, format: uuid }
+        element_id: { type: string, format: uuid }
+        input:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { const: click }
+            - type: object
+              additionalProperties: false
+              required: [kind, text]
+              properties:
+                kind: { const: type_text }
+                text: { type: string, minLength: 1, maxLength: 512, description: Up to 512 UTF-8 bytes without control characters. Replaces the field value. }
+    Approval:
+      type: object
+      required: [id, run_id, status, expires_at, action]
+      properties:
+        id: { type: string, format: uuid }
+        run_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, approved, denied, consumed, expired, voided] }
+        expires_at: { type: string, format: date-time }
+        action:
+          oneOf:
+            - type: object
+              required: [kind, path]
+              properties:
+                kind: { const: workspace_folder }
+                path: { type: string }
+            - type: object
+              required: [kind, workspace, path, before, after, expected_sha256]
+              properties:
+                kind: { const: file_edit }
+                workspace: { type: string }
+                path: { type: string }
+                before: { type: [string, 'null'] }
+                after: { type: string }
+                expected_sha256: { type: [string, 'null'] }
+            - type: object
+              required: [kind, workspace, cwd, command, network, timeout_seconds]
+              properties:
+                kind: { const: shell_command }
+                workspace: { type: string }
+                cwd: { type: string }
+                command: { type: string }
+                network: { type: string, enum: [none, bridge] }
+                timeout_seconds: { type: integer, minimum: 1, maximum: 20 }
+                destructive: { type: boolean, default: false }
+            - type: object
+              required: [kind, due_at, message, telegram_chat_id, telegram_bot_id, provider_base]
+              properties:
+                kind: { const: reminder }
+                due_at: { type: string, format: date-time }
+                message: { type: string }
+                telegram_chat_id: { type: string }
+                telegram_bot_id: { type: string }
+                provider_base: { type: string, format: uri }
+            - type: object
+              required: [kind, device_label, bridge_origin, entity_id]
+              properties:
+                kind: { const: cube_touch_press }
+                device_label: { type: string }
+                bridge_origin: { type: string, format: uri }
+                entity_id: { type: string }
+            - type: object
+              required: [kind, device_name, action]
+              properties:
+                kind: { const: ble_device_action }
+                device_name: { type: string }
+                action: { type: string, enum: [press, lock, unlock] }
+            - type: object
+              required: [kind, device_name, new_name]
+              properties:
+                kind: { const: ble_device_rename }
+                device_name: { type: string }
+                new_name: { type: string }
+            - type: object
+              required: [kind, device_id, device_name]
+              properties:
+                kind: { const: ble_device_credentials }
+                device_id: { type: string, format: uuid }
+                device_name: { type: string }
+            - type: object
+              required: [kind, device_label, bridge_origin, entity_id, state]
+              properties:
+                kind: { const: light_set }
+                device_label: { type: string }
+                bridge_origin: { type: string, format: uri }
+                entity_id: { type: string }
+                state: { enum: ['on', 'off'] }
+            - type: object
+              required: [kind, tool, arguments]
+              properties:
+                kind: { const: tool_use }
+                tool: { type: string }
+                arguments: { type: object }
+            - type: object
+              required: [kind, control_id, target, element, proposal]
+              properties:
+                kind: { const: computer_input }
+                control_id: { type: string, format: uuid }
+                target: { $ref: '#/components/schemas/ControlTarget' }
+                element: { $ref: '#/components/schemas/ControlElement' }
+                proposal: { $ref: '#/components/schemas/ControlProposal' }
     Run:
       type: object
       required: [id, session_id, input, channel, status, output, error, created_at, started_at, finished_at]

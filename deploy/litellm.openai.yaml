@@ -1,0 +1,23 @@
+model_list:
+  - model_name: burmalda-chat
+    litellm_params:
+      model: os.environ/BURMALDA_OPENAI_MODEL
+      api_key: os.environ/OPENAI_API_KEY
+      store: false
+  - model_name: burmalda-embedding
+    litellm_params:
+      model: os.environ/BURMALDA_LITELLM_EMBEDDING_MODEL
+      api_base: os.environ/BURMALDA_OLLAMA_URL
+    model_info:
+      mode: embedding
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+litellm_settings:
+  request_timeout: 50
+  json_logs: true
+  turn_off_message_logging: true

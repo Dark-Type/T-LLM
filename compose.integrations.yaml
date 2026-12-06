@@ -1,0 +1,34 @@
+services:
+  agent:
+    env_file:
+      - path: ./.env.integrations
+        required: false
+      - path: ./.env.calendar
+        required: false
+    environment:
+      BURMALDA_SEARXNG_URL: http://searxng:8080
+      BURMALDA_REMINDERS_ENABLED: ${BURMALDA_REMINDERS_ENABLED:-false}
+      BURMALDA_TELEGRAM_BOT_TOKEN: ${BURMALDA_TELEGRAM_BOT_TOKEN:-}
+      BURMALDA_TELEGRAM_OWNER_ID: ${BURMALDA_TELEGRAM_OWNER_ID:-}
+    networks: [integrations]
+    depends_on:
+      searxng:
+        condition: service_started
+
+  searxng:
+    image: docker.io/searxng/searxng@sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${BURMALDA_SEARXNG_SECRET:?Generate a private SearXNG secret in .env}
+    volumes:
+      - ./deploy/searxng.yaml:/etc/searxng/settings.yml:ro
+      - searxng_cache:/var/cache/searxng
+    networks: [integrations]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  integrations:
+
+volumes:
+  searxng_cache:

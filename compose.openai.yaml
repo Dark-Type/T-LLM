@@ -1,0 +1,25 @@
+services:
+  agent:
+    env_file: !override
+      - path: ./.env.gateway.openai
+        required: false
+    environment:
+      BURMALDA_GATEWAY_TIMEOUT_SECONDS: ${BURMALDA_GATEWAY_TIMEOUT_SECONDS:-60}
+      BURMALDA_MAX_OUTPUT_TOKENS: ${BURMALDA_MAX_OUTPUT_TOKENS:-2048}
+      BURMALDA_PROMPT_BYTES: ${BURMALDA_PROMPT_BYTES:-65536}
+
+  litellm:
+    environment:
+      LITELLM_LOCAL_MODEL_COST_MAP: "false"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY to use the OpenAI override}
+      BURMALDA_OPENAI_MODEL: ${BURMALDA_OPENAI_MODEL:-openai/gpt-5.4-mini}
+    volumes:
+      - ./deploy/litellm.openai.yaml:/etc/litellm/config.yaml:ro
+    networks: [provider_egress]
+
+  ollama-init:
+    environment:
+      OLLAMA_PULL_CHAT: "false"
+
+networks:
+  provider_egress:

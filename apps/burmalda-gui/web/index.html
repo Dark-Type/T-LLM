@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f3ed">
+  <title>adlamrub</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="app.js"></script>
+  <script defer src="devices.js"></script>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Sessions">
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>adlamrub</h1>
+      <button id="show-sessions" type="button" aria-controls="session-navigation" aria-expanded="false">Chats</button>
+    </header>
+    <div class="session-navigation" id="session-navigation">
+      <section class="session-section">
+        <form id="new-session" class="new-session">
+          <label for="title" class="sr-only">Chat name</label>
+          <input id="title" placeholder="New chat name" maxlength="100" disabled>
+          <button id="create" class="square" type="submit" aria-label="Create session" title="Create chat" disabled>+</button>
+        </form>
+        <div class="section-heading"><h2>Chats</h2><button id="refresh" type="button" class="quiet" disabled>Refresh</button></div>
+        <nav id="sessions" aria-label="Shared sessions"></nav>
+      </section>
+      <div class="sidebar-footer">
+        <button id="devices-button" class="connection-button" type="button" hidden>Devices</button>
+        <button id="cube" class="connection-button" type="button" hidden>Nearby CubeTouch</button>
+        <button id="connection-button" class="connection-button" type="button" hidden>Server settings</button>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <header class="conversation-header">
+      <h2 id="session-title">Assistant</h2>
+      <span id="connection-status" role="status">Offline</span>
+    </header>
+    <section id="connection" class="connection-panel" aria-labelledby="connection-heading">
+      <div class="connection-content">
+        <h2 id="connection-heading">Connect to your assistant</h2>
+        <p class="muted">Enter the address and owner token for your Adlamrub server.</p>
+        <form id="connect-form">
+          <label for="server">Server address</label>
+          <input id="server" placeholder="http://127.0.0.1:8787" inputmode="url" autocapitalize="none" spellcheck="false" required>
+          <label for="token">Owner token</label>
+          <input id="token" type="password" autocomplete="off" required>
+          <div class="connection-actions">
+            <button id="connect" class="primary" type="submit">Connect</button>
+            <button id="disconnect" class="quiet" type="button" hidden>Disconnect</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <section id="messages" class="messages" aria-label="Conversation" hidden></section>
+    <div class="composer-area">
+      <p id="notice" class="notice" role="status" hidden></p>
+      <form id="composer" class="composer" hidden>
+        <label for="prompt" class="sr-only">Message</label>
+        <textarea id="prompt" rows="2" placeholder="Ask your assistant…" required></textarea>
+        <div id="voice-preview" class="voice-preview" hidden>
+          <span id="voice-state" role="status"></span>
+          <p id="transcript" aria-label="Live transcript"></p>
+        </div>
+        <div class="composer-toolbar">
+          <button id="record" class="record" type="button" aria-label="Record voice">
+            <span class="mic-icon" aria-hidden="true"></span><span id="record-label">Voice</span>
+          </button>
+          <button id="discard-voice" class="quiet" type="button" hidden>Discard</button>
+          <label id="control-picker" hidden>
+            <span class="sr-only">Computer-use target</span>
+            <select id="control-target"><option value="">Chat</option></select>
+          </label>
+          <button id="send" class="primary send" type="submit">Send <span aria-hidden="true">↑</span></button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <dialog id="devices" aria-labelledby="devices-heading">
+    <header class="device-heading">
+      <h2 id="devices-heading">Devices</h2>
+      <button id="devices-close" class="quiet" type="button">Close</button>
+    </header>
+    <ul id="device-list" class="device-list" aria-label="Registered Bluetooth devices"></ul>
+    <form id="device-form" class="device-form">
+      <label for="device-name">Name to use in chat</label>
+      <input id="device-name" maxlength="64" placeholder="Desk button" required>
+      <label for="device-paste">Bluetooth credentials</label>
+      <input id="device-paste" type="password" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Paste JSON or a TuyaBLEDeviceCredentials block" required>
+      <p id="device-hint" class="muted"></p>
+      <p id="devices-status" role="status"></p>
+      <div class="connection-actions">
+        <button id="device-save" class="primary" type="submit">Verify and save</button>
+        <button id="device-add-new" class="quiet" type="button" hidden>Add another device</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

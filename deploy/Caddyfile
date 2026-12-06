@@ -1,4 +1,23 @@
+{
+	admin off
+	servers {
+		0rtt off
+		max_header_size 16KiB
+		timeouts {
+			read_header 5s
+			read_body 15s
+			write 30s
+			idle 30s
+		}
+	}
+}
+
 {$BURMALDA_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
 	@agent path /healthz /v1/*
 	handle @agent {
 		reverse_proxy agent:8080

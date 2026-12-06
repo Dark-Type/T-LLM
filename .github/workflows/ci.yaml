@@ -1,0 +1,94 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup toolchain install 1.98.0 --profile minimal
+      - run: cargo +1.98.0 install --locked cargo-audit --version 0.23.0
+      - run: cargo audit --file Cargo.lock
+      - run: cargo audit --no-fetch --file apps/burmalda-gui/src-tauri/Cargo.lock
+      - run: npm audit
+        working-directory: apps/burmalda-gui
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.98.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.98.0 fmt --all -- --check
+      - run: cargo +1.98.0 clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo +1.98.0 test --locked --workspace
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:tests/compose.fixture.yaml:compose.observability.yaml
+      COMPOSE_PARALLEL_LIMIT: "1"
+      BURMALDA_JAEGER_PORT: "0"
+      BURMALDA_LITELLM_UI_PORT: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the free profile with the Ollama fixture
+        run: |
+          unset OPENAI_API_KEY
+          cat > .env <<'ENV'
+          BURMALDA_DOMAIN=localhost
+          BURMALDA_API_TOKEN=ci-owner-token-at-least-32-characters
+          LITELLM_MASTER_KEY=sk-ci-master-key
+          LITELLM_SALT_KEY=sk-ci-salt-key
+          POSTGRES_PASSWORD=ci-test-password
+          ENV
+          docker compose --progress quiet up -d --wait --wait-timeout 180 litellm
+          ./deploy/create-gateway-key.sh
+          docker compose --progress quiet up -d --build --wait --wait-timeout 180 agent
+      - run: python3 deploy/trace-smoke.py
+      - name: Check embeddings through the same virtual key
+        run: |
+          docker compose exec -T litellm python -c '
+          import json, sys, urllib.request
+          key = sys.stdin.read().strip().split("=", 1)[1]
+          request = urllib.request.Request(
+              "http://127.0.0.1:4000/v1/embeddings",
+              data=json.dumps({"model": "burmalda-embedding", "input": ["recall query", "stored fact"]}).encode(),
+              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              assert [row["embedding"] for row in json.load(response)["data"]] == [[0.6, 0.8]] * 2
+          ' < .env.gateway
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --tail=70
+      - name: Clean up the test project
+        if: always()
+        run: docker compose --progress quiet down --volumes
+
+  sandbox-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.98.0 --profile minimal
+      - run: cargo +1.98.0 build --locked -p burmalda-agent
+      - run: docker build -f deploy/Dockerfile.sandbox -t burmalda-sandbox:local .
+      - run: python3 tests/sandbox_smoke.py
+
+  integrations-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.98.0 --profile minimal
+      - run: cargo +1.98.0 build --locked -p burmalda-agent
+      - run: python3 tests/integrations_smoke.py

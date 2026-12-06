@@ -1,0 +1,30 @@
+model_list:
+  - model_name: burmalda-chat
+    litellm_params:
+      model: openai/gpt-6-luna
+      api_key: os.environ/OPENAI_API_KEY
+      reasoning_effort: none
+      store: false
+    model_info:
+      input_cost_per_token: 0.00000020
+      output_cost_per_token: 0.00000100
+  - model_name: burmalda-embedding
+    litellm_params:
+      model: openai/text-embedding-3-small
+      api_key: os.environ/OPENAI_API_KEY
+    model_info:
+      mode: embedding
+      input_cost_per_token: 0.00000002
+      output_cost_per_token: 0
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+router_settings:
+  num_retries: 0
+
+litellm_settings:
+  request_timeout: 40
+  json_logs: true
+  turn_off_message_logging: true

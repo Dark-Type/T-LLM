@@ -1,4 +1,4 @@
-# бурмалда
+# adlamrub
 
 Rust agent service and API v1 for the macOS, Linux, Windows, and Android clients, plus Telegram and CLI adapters.
 
@@ -6,11 +6,17 @@ Rust agent service and API v1 for the macOS, Linux, Windows, and Android clients
 - [Rust request and response types](crates/burmalda-contracts/src/lib.rs) for clients written in Rust.
 - [Client and runtime contracts](contracts/runtime-v1.md) for run ordering, retries, adapter boundaries, and work that can happen in parallel.
 
-This slice implements the agent loop, native function calling, the LiteLLM adapter, MCP tool discovery and calls over Streamable HTTP, the `clock_utc` tool, and a persistent session history and run queue in SQLite. The context budget drops the oldest complete turns as needed. Client apps, summarizing compaction, vector memory, sandboxed file and shell tools, and the remaining harness integrations are future modules.
+This slice implements the agent loop, native function calling, the LiteLLM adapter, MCP tool discovery and calls over Streamable HTTP, the `clock_utc` tool, and a persistent session history and run queue in SQLite. The agent summarizes older turns and retrieves relevant owner messages with vector search. The optional Docker workspace runner supplies sandboxed file and Bash tools.
+
+The Rust CLI, owner-only Telegram bot, and Tauri GUI use the same server sessions and run queue. The GUI targets macOS, Linux, Windows, and Android. [Client setup and smoke tests](deploy/clients.md)
+
+The integration tools use private SearXNG search, scheduled Telegram reminders, Google Calendar, external iCalendar feeds, and GitHub REST lookups. [Integration setup and verification](deploy/integrations.md)
+
+The observability profile exports run, queue, model, and tool spans to Jaeger. LiteLLM provides the matching token and spend records. [Observability and VPS demo](deploy/demo.md)
 
 ## Host on a VPS
 
-Use the [Docker Compose deployment](deploy/README.md) to run Caddy, the Rust agent, LiteLLM, and PostgreSQL. Clients connect to one HTTPS URL with the owner token. LiteLLM uses a server-side OpenAI Platform project key and gives the Rust service its own budgeted inference key.
+Use the [Docker Compose deployment](deploy/README.md) to run the Rust agent, LiteLLM, and Qwen3 4B Instruct in Ollama. The default stack uses local inference. The guide includes a local tool smoke test, VPS instructions, and optional OpenAI and workspace sandbox profiles.
 
 ## Run locally
 
@@ -31,10 +37,15 @@ Set the same variables with `$env:VARIABLE = 'value'` on PowerShell. Reuse your 
 | `BURMALDA_BIND` | `127.0.0.1:8080` | Agent API address |
 | `BURMALDA_DB` | `burmalda.sqlite3` | Persistent SQLite database. Use one service process per database. |
 | `BURMALDA_PROMPT_BYTES` | `65536` | Serialized history and tool-schema budget. Select it for the model's context size. |
+| `BURMALDA_EMBEDDING_ALIAS` | Empty | LiteLLM embeddings alias for vector recall. Compose sets `burmalda-embedding`. |
+| `BURMALDA_EMBEDDING_MODEL_ID` | Required with an alias | Upstream embedding model ID stored with each vector. Compose uses `qwen3-embedding:0.6b`. |
+| `BURMALDA_GATEWAY_TIMEOUT_SECONDS` | `60` | Per-request timeout for the gateway |
+| `BURMALDA_TOOL_TIMEOUT_SECONDS` | `30` | Maximum wait for an individual tool call |
+| `BURMALDA_RUN_TIMEOUT_SECONDS` | `900` | Run deadline from claim through discovery, model calls, and tools |
 | `BURMALDA_MAX_OUTPUT_TOKENS` | `2048` | Maximum output tokens requested per model completion |
 | `BURMALDA_MCP_SERVERS` | `[]` | Array of server configurations with an explicit tool allowlist |
 
-For example, register an MCP server using the following value for `BURMALDA_MCP_SERVERS`. Each entry can also include a `bearer_token`.
+For example, register an MCP server using the following value for `BURMALDA_MCP_SERVERS`. Each entry can also include a `bearer_token`. Grant `external-mcp` for a run to use its allowlisted tools. [Security audit and deployment checks](deploy/security.md)
 
 ```json
 [{"id":"demo","url":"http://127.0.0.1:8765/mcp","tools":["lookup"]}]

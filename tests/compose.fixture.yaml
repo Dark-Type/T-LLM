@@ -1,0 +1,25 @@
+services:
+  ollama:
+    image: python:3.12-alpine
+    entrypoint: ["python", "-u", "/fixture/ollama.py"]
+    command: []
+    volumes: !override
+      - ./tests/fixtures/ollama.py:/fixture/ollama.py:ro
+    networks: !override [ollama_api]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2).close()
+
+  ollama-init:
+    image: python:3.12-alpine
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import json
+        import urllib.request
+
+        with urllib.request.urlopen("http://ollama:11434/api/tags", timeout=2) as response:
+            assert {model["name"] for model in json.load(response)["models"]} == {"qwen3:4b-instruct", "qwen3-embedding:0.6b"}

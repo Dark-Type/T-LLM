@@ -1,0 +1,32 @@
+services:
+  agent:
+    env_file: !override
+      - path: ./.env.gateway.voice
+        required: false
+    environment:
+      BURMALDA_VOICE_ENABLED: "true"
+  litellm:
+    networks: [speech_rpc]
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+    restart: unless-stopped
+    environment:
+      ENABLE_UI: "false"
+      LOG_LEVEL: warning
+      WHISPER__INFERENCE_DEVICE: cpu
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__CPU_THREADS: "2"
+      PRELOAD_MODELS: '["Systran/faster-whisper-tiny"]'
+    volumes:
+      - speech_models:/home/ubuntu/.cache/huggingface/hub
+    networks: [speech_rpc, model_download]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  speech_rpc:
+    internal: true
+
+volumes:
+  speech_models:

@@ -1,0 +1,41 @@
+model_list:
+  - model_name: burmalda-chat
+    litellm_params:
+      model: os.environ/BURMALDA_LITELLM_MODEL
+      api_base: os.environ/BURMALDA_OLLAMA_URL
+      reasoning_effort: none
+    model_info:
+      supports_function_calling: true
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: burmalda-embedding
+    litellm_params:
+      model: os.environ/BURMALDA_LITELLM_EMBEDDING_MODEL
+      api_base: os.environ/BURMALDA_OLLAMA_URL
+    model_info:
+      mode: embedding
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: burmalda-vision
+    litellm_params:
+      model: ollama_chat/qwen3-vl:2b-instruct
+      api_base: os.environ/BURMALDA_OLLAMA_URL
+      temperature: 0
+    model_info:
+      supports_vision: true
+      supports_function_calling: true
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+litellm_settings:
+  request_timeout: 180
+  json_logs: true
+  turn_off_message_logging: true
+  redact_messages_in_exceptions: true
+
+router_settings:
+  num_retries: 0

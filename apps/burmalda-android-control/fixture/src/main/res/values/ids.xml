@@ -1,0 +1,5 @@
+<resources>
+    <item name="practice_note" type="id" />
+    <item name="practice_save" type="id" />
+    <item name="practice_status" type="id" />
+</resources>

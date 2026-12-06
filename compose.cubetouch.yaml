@@ -1,0 +1,9 @@
+services:
+  agent:
+    env_file:
+      - path: ./.env.cubetouch
+        required: false
+    networks: [cubetouch_bridge]
+
+networks:
+  cubetouch_bridge:

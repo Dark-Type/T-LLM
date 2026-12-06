@@ -1,0 +1,13 @@
+services:
+  agent:
+    env_file: !override
+      - path: ./.env.gateway.vision
+        required: false
+    environment:
+      BURMALDA_VISION_ALIAS: burmalda-vision
+  litellm:
+    volumes:
+      - ./deploy/litellm.vision.yaml:/etc/litellm/config.yaml:ro
+  ollama-init:
+    environment:
+      OLLAMA_VISION_MODEL: qwen3-vl:2b-instruct

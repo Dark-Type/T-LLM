@@ -1,0 +1,17 @@
+[package]
+name = "burmalda-sandbox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+axum = "0.8"
+burmalda-contracts = { path = "../burmalda-contracts" }
+cap-std = "4"
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr = { version = "2.2", default-features = false, features = ["deserialize"] }
+sha2 = "0.10"
+subtle = "2"
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+uuid.workspace = true

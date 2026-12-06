@@ -1,5 +1,12 @@
 [workspace]
-members = ["crates/burmalda-agent", "crates/burmalda-contracts"]
+members = [
+  "crates/burmalda-agent",
+  "crates/burmalda-channels",
+  "crates/burmalda-client",
+  "crates/burmalda-contracts",
+  "crates/burmalda-sandbox",
+]
+exclude = ["apps/burmalda-gui/src-tauri"]
 resolver = "3"
 
 [workspace.package]

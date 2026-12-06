@@ -1,0 +1,30 @@
+services:
+  telegram:
+    build:
+      context: .
+      target: telegram
+    restart: unless-stopped
+    stop_signal: SIGINT
+    environment:
+      BURMALDA_API_TOKEN: ${BURMALDA_API_TOKEN:?Set BURMALDA_API_TOKEN in .env}
+      BURMALDA_URL: http://agent:8080
+      BURMALDA_ALLOW_PRIVATE_HTTP: "true"
+      BURMALDA_TELEGRAM_BOT_TOKEN: ${BURMALDA_TELEGRAM_BOT_TOKEN:?Set the Telegram bot token}
+      BURMALDA_TELEGRAM_OWNER_ID: ${BURMALDA_TELEGRAM_OWNER_ID:?Set your Telegram user ID}
+      BURMALDA_TELEGRAM_STATE: /var/lib/burmalda/telegram.json
+    volumes:
+      - telegram_data:/var/lib/burmalda
+    networks: [client_api, telegram_egress]
+    depends_on:
+      agent:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  telegram_egress:
+
+volumes:
+  telegram_data:

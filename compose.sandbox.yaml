@@ -1,0 +1,39 @@
+services:
+  agent:
+    environment:
+      BURMALDA_SANDBOX_MCP_URL: http://sandbox:8090/mcp
+      BURMALDA_SANDBOX_TOKEN: ${BURMALDA_SANDBOX_TOKEN:?Set the sandbox token in .env}
+    networks: [workspace_api]
+    depends_on:
+      sandbox:
+        condition: service_healthy
+
+  sandbox:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.sandbox
+    image: burmalda-sandbox:local
+    restart: unless-stopped
+    environment:
+      BURMALDA_SANDBOX_TOKEN: ${BURMALDA_SANDBOX_TOKEN:?Set the sandbox token in .env}
+      BURMALDA_SANDBOX_WORKSPACE: ${BURMALDA_SANDBOX_WORKSPACE:?Set an absolute Docker-host workspace path}
+      BURMALDA_SANDBOX_UID: ${BURMALDA_SANDBOX_UID:?Set the non-root workspace UID}
+      BURMALDA_SANDBOX_GID: ${BURMALDA_SANDBOX_GID:?Set the non-root workspace GID}
+      BURMALDA_SANDBOX_NETWORK: ${BURMALDA_SANDBOX_NETWORK:-none}
+      BURMALDA_SANDBOX_IMAGE: burmalda-sandbox:local
+    volumes:
+      - ${BURMALDA_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    networks: [workspace_api]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/burmalda-sandbox", "probe"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+networks:
+  workspace_api:
+    internal: true

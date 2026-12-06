@@ -1,15 +1,38 @@
 model_list:
   - model_name: burmalda-chat
     litellm_params:
-      model: os.environ/BURMALDA_OPENAI_MODEL
-      api_key: os.environ/OPENAI_API_KEY
-      store: false
+      model: os.environ/BURMALDA_LITELLM_MODEL
+      api_base: os.environ/BURMALDA_OLLAMA_URL
+      reasoning_effort: none
+    model_info:
+      supports_function_calling: true
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: burmalda-embedding
+    litellm_params:
+      model: os.environ/BURMALDA_LITELLM_EMBEDDING_MODEL
+      api_base: os.environ/BURMALDA_OLLAMA_URL
+    model_info:
+      mode: embedding
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: burmalda-transcribe
+    litellm_params:
+      model: openai/Systran/faster-whisper-tiny
+      api_base: http://speaches:8000/v1
+      api_key: speech-service-internal
+    model_info:
+      mode: audio_transcription
+      input_cost_per_second: 0
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
 
 litellm_settings:
-  request_timeout: 50
+  request_timeout: 180
   json_logs: true
   turn_off_message_logging: true
+
+router_settings:
+  num_retries: 0
