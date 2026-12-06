@@ -86,18 +86,18 @@ def demo(args, root, stack):
     token = secrets.token_hex(32)
     control_socket = root / "control.sock"
     env = {
-        **{key: value for key, value in os.environ.items() if not key.startswith(("BURMALDA_", "OTEL_"))},
-        "BURMALDA_API_TOKEN": token,
-        "BURMALDA_BIND": "127.0.0.1:0",
-        "BURMALDA_DB": str(root / "agent.sqlite3"),
-        "BURMALDA_GATEWAY_URL": f"http://127.0.0.1:{gateway.server_port}/v1",
-        "BURMALDA_MODEL": "native-fixture",
-        "BURMALDA_GATEWAY_KEY": "native-fixture",
+        **{key: value for key, value in os.environ.items() if not key.startswith(("ADLAMRUB_", "OTEL_"))},
+        "ADLAMRUB_API_TOKEN": token,
+        "ADLAMRUB_BIND": "127.0.0.1:0",
+        "ADLAMRUB_DB": str(root / "agent.sqlite3"),
+        "ADLAMRUB_GATEWAY_URL": f"http://127.0.0.1:{gateway.server_port}/v1",
+        "ADLAMRUB_MODEL": "native-fixture",
+        "ADLAMRUB_GATEWAY_KEY": "native-fixture",
     }
     if args.desktop_companion:
-        env["BURMALDA_DESKTOP_COMPANION"] = json.dumps(args.desktop_companion)
+        env["ADLAMRUB_DESKTOP_COMPANION"] = json.dumps(args.desktop_companion)
     else:
-        env["BURMALDA_MAC_CONTROL_SOCKET"] = str(control_socket)
+        env["ADLAMRUB_MAC_CONTROL_SOCKET"] = str(control_socket)
     log_path = root / "agent.log"
     log = stack.enter_context(log_path.open("wb"))
     agent = subprocess.Popen([str(args.agent.resolve(strict=True))], env=env, stdout=log, stderr=log)
@@ -191,7 +191,7 @@ def approve_emulator_fixture(api, target):
     session = api("/sessions", {"title": "Android practice approvals"}, {
         "Idempotency-Key": secrets.token_hex(16),
     }, expected=201)
-    proof = {"X-Burmalda-Control-Token": secrets.token_hex(32)}
+    proof = {"X-Adlamrub-Control-Token": secrets.token_hex(32)}
     run = api(f"/sessions/{session['id']}/computer-runs", {
         "input": COMPUTER, "channel": "api",
         "selection": {key: target[key] for key in ("device_id", "target_id")},
@@ -208,14 +208,14 @@ def approve_emulator_fixture(api, target):
         assert item["action"]["target"] == target and item["action"]["element"]["label"] == label
         assert item["action"]["proposal"]["input"] == action
         path = f"{route}/{item['id']}"
-        api(path, {"decision": "approve"}, {"X-Burmalda-Control-Token": "0" * 64}, expected=403)
+        api(path, {"decision": "approve"}, {"X-Adlamrub-Control-Token": "0" * 64}, expected=403)
         api(path, {"decision": "approve"}, proof)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agent", type=Path, default=Path(
-        "target/debug/burmalda-agent.exe" if sys.platform == "win32" else "target/debug/burmalda-agent",
+        "target/debug/adlamrub-agent.exe" if sys.platform == "win32" else "target/debug/adlamrub-agent",
     ))
     parser.add_argument("--apps", type=Path, default=Path("target/macos-control"))
     parser.add_argument("--gui", type=Path, help="Launch an ordinary Tauri desktop build for approval.")
@@ -246,7 +246,7 @@ def main():
     elif sys.platform != "darwin":
         parser.error("Specify --desktop-companion on Windows or Linux.")
     temp_dir = "/tmp" if sys.platform == "darwin" else None
-    with tempfile.TemporaryDirectory(prefix="burmalda-native-", dir=temp_dir) as directory, ExitStack() as stack:
+    with tempfile.TemporaryDirectory(prefix="adlamrub-native-", dir=temp_dir) as directory, ExitStack() as stack:
         if args.approve_emulator_fixture:
             if not args.android_pairing_file or not args.android_serial.startswith("emulator-"):
                 parser.error("Automated approvals are only available for the disposable Android emulator demo.")
@@ -257,7 +257,7 @@ def main():
             if emulator.stdout.strip() != "1":
                 parser.error("Use a local Android emulator for automated approvals.")
         if args.android_pairing_file is not None:
-            directory_path = Path(__file__).resolve().parents[1] / "apps" / "burmalda-android-control"
+            directory_path = Path(__file__).resolve().parents[1] / "apps" / "adlamrub-android-control"
             sys.path.insert(0, str(directory_path))
             from android_link import forward, pairing_token
 

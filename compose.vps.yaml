@@ -1,4 +1,4 @@
-name: burmalda-vps
+name: adlamrub-vps
 
 services:
   caddy:
@@ -16,11 +16,11 @@ services:
       - path: ./.env.gateway.vps
         required: false
     environment:
-      BURMALDA_MAX_OUTPUT_TOKENS: "1024"
-      BURMALDA_PROMPT_BYTES: "16384"
-      BURMALDA_GATEWAY_TIMEOUT_SECONDS: "45"
-      BURMALDA_RUN_TIMEOUT_SECONDS: "180"
-      BURMALDA_EMBEDDING_MODEL_ID: openai/text-embedding-3-small
+      ADLAMRUB_MAX_OUTPUT_TOKENS: "1024"
+      ADLAMRUB_PROMPT_BYTES: "16384"
+      ADLAMRUB_GATEWAY_TIMEOUT_SECONDS: "45"
+      ADLAMRUB_RUN_TIMEOUT_SECONDS: "180"
+      ADLAMRUB_EMBEDDING_MODEL_ID: openai/text-embedding-3-small
     networks: !override
       client_api:
         ipv4_address: 172.30.254.2
@@ -35,9 +35,9 @@ services:
         format: raw
     environment:
       LITELLM_LOCAL_MODEL_COST_MAP: "true"
-      BURMALDA_OLLAMA_URL: !reset null
-      BURMALDA_LITELLM_MODEL: !reset null
-      BURMALDA_LITELLM_EMBEDDING_MODEL: !reset null
+      ADLAMRUB_OLLAMA_URL: !reset null
+      ADLAMRUB_LITELLM_MODEL: !reset null
+      ADLAMRUB_LITELLM_EMBEDDING_MODEL: !reset null
     volumes: !override
       - ./deploy/litellm.vps.yaml:/etc/litellm/config.yaml:ro
     networks: !override [model_api, database, provider_egress]

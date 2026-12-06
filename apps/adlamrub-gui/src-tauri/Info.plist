@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Connect to your registered Bluetooth devices to verify them and perform actions you approve.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Record your voice and show a live transcript for your assistant.</string>
+</dict></plist>

@@ -95,14 +95,14 @@ else:
     sandbox_smoke.next_turn = complete
     with ThreadingHTTPServer(("127.0.0.1", 0), ScriptedGateway) as gateway:
         threading.Thread(target=gateway.serve_forever, daemon=True).start()
-        env = {key: value for key, value in os.environ.items() if not key.startswith("BURMALDA_")}
-        env.update(BURMALDA_API_TOKEN=sandbox_smoke.TOKEN, BURMALDA_DB=str(root / "assistant.sqlite"),
-                   BURMALDA_BIND="127.0.0.1:0", BURMALDA_LOCAL_BLE_DRIVER=str(driver),
-                   BURMALDA_GATEWAY_URL=f"http://127.0.0.1:{gateway.server_port}/v1",
-                   BURMALDA_GATEWAY_KEY="fixture", BURMALDA_MODEL="fixture")
+        env = {key: value for key, value in os.environ.items() if not key.startswith("ADLAMRUB_")}
+        env.update(ADLAMRUB_API_TOKEN=sandbox_smoke.TOKEN, ADLAMRUB_DB=str(root / "assistant.sqlite"),
+                   ADLAMRUB_BIND="127.0.0.1:0", ADLAMRUB_LOCAL_BLE_DRIVER=str(driver),
+                   ADLAMRUB_GATEWAY_URL=f"http://127.0.0.1:{gateway.server_port}/v1",
+                   ADLAMRUB_GATEWAY_KEY="fixture", ADLAMRUB_MODEL="fixture")
         log_path = root / "agent.log"
         with log_path.open("w") as log:
-            binary = Path("target/debug/burmalda-agent").resolve()
+            binary = Path("target/debug/adlamrub-agent").resolve()
             agent = subprocess.Popen([str(binary)], env=env, stdout=log, stderr=log)
         try:
             def listen_address():
@@ -196,5 +196,5 @@ else:
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="burmalda-ble-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="adlamrub-ble-") as temporary:
         run(temporary)

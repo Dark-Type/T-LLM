@@ -65,24 +65,24 @@ def service(trace, span):
 
 def inspect_trace(trace):
     spans = trace["spans"]
-    agent = [span for span in spans if service(trace, span) == "burmalda-agent"]
-    roots = [span for span in agent if span["operationName"] == "burmalda.run"]
+    agent = [span for span in spans if service(trace, span) == "adlamrub-agent"]
+    roots = [span for span in agent if span["operationName"] == "adlamrub.run"]
     if len(roots) != 1:
         return None
     root = roots[0]
     children = [span for span in agent if parent(span) == root["spanID"]]
-    queue = [span for span in children if span["operationName"] == "burmalda.run.queue"]
-    tools = [span for span in children if span["operationName"] == "burmalda.tool.execute"]
-    calls = [span for span in children if span["operationName"] == "burmalda.model.call"]
-    proxy = [span for span in spans if service(trace, span) == "burmalda-litellm"]
+    queue = [span for span in children if span["operationName"] == "adlamrub.run.queue"]
+    tools = [span for span in children if span["operationName"] == "adlamrub.tool.execute"]
+    calls = [span for span in children if span["operationName"] == "adlamrub.model.call"]
+    proxy = [span for span in spans if service(trace, span) == "adlamrub-litellm"]
     gateway_parents = {parent(span) for span in proxy}
     if len(queue) != 1 or len(tools) != 1 or len(calls) != 2:
         return None
     if any(span["spanID"] not in gateway_parents for span in calls):
         return None
-    assert attrs(root)["burmalda.run.status"] == "succeeded"
+    assert attrs(root)["adlamrub.run.status"] == "succeeded"
     assert attrs(tools[0])["gen_ai.tool.name"] == "clock_utc"
-    assert attrs(tools[0])["burmalda.tool.outcome"] == "ok"
+    assert attrs(tools[0])["adlamrub.tool.outcome"] == "ok"
     assert all(attrs(span)["gen_ai.usage.input_tokens"] > 0 for span in calls)
     assert all(attrs(span)["gen_ai.usage.output_tokens"] > 0 for span in calls)
     return root, sorted(calls, key=lambda span: span["startTime"])

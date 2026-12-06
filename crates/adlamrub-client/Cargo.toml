@@ -1,0 +1,12 @@
+[package]
+name = "adlamrub-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+adlamrub-contracts = { path = "../adlamrub-contracts" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde.workspace = true
+tokio = { version = "1", features = ["time"] }
+uuid.workspace = true

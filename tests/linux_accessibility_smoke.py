@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-APP = Path(__file__).resolve().parents[1] / "apps" / "burmalda-linux-control"
+APP = Path(__file__).resolve().parents[1] / "apps" / "adlamrub-linux-control"
 sys.path.insert(0, str(APP))
 from marker import matches_frame, stripe
 

@@ -1,25 +1,25 @@
 model_list:
-  - model_name: burmalda-chat
+  - model_name: adlamrub-chat
     litellm_params:
-      model: os.environ/BURMALDA_LITELLM_MODEL
-      api_base: os.environ/BURMALDA_OLLAMA_URL
+      model: os.environ/ADLAMRUB_LITELLM_MODEL
+      api_base: os.environ/ADLAMRUB_OLLAMA_URL
       reasoning_effort: none
     model_info:
       supports_function_calling: true
       input_cost_per_token: 0
       output_cost_per_token: 0
-  - model_name: burmalda-embedding
+  - model_name: adlamrub-embedding
     litellm_params:
-      model: os.environ/BURMALDA_LITELLM_EMBEDDING_MODEL
-      api_base: os.environ/BURMALDA_OLLAMA_URL
+      model: os.environ/ADLAMRUB_LITELLM_EMBEDDING_MODEL
+      api_base: os.environ/ADLAMRUB_OLLAMA_URL
     model_info:
       mode: embedding
       input_cost_per_token: 0
       output_cost_per_token: 0
-  - model_name: burmalda-vision
+  - model_name: adlamrub-vision
     litellm_params:
       model: ollama_chat/qwen3-vl:2b-instruct
-      api_base: os.environ/BURMALDA_OLLAMA_URL
+      api_base: os.environ/ADLAMRUB_OLLAMA_URL
       temperature: 0
     model_info:
       supports_vision: true

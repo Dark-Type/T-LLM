@@ -4,7 +4,7 @@ services:
       - path: ./.env.gateway.voice
         required: false
     environment:
-      BURMALDA_VOICE_ENABLED: "true"
+      ADLAMRUB_VOICE_ENABLED: "true"
   litellm:
     networks: [speech_rpc]
   speaches:

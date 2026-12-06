@@ -26,7 +26,7 @@ def api(path, body=None):
     result = compose(
         "exec", "-T", "agent", "sh", "-c",
         'exec curl --fail-with-body --silent --show-error --max-time 10 '
-        '-H "Authorization: Bearer $BURMALDA_API_TOKEN" "$@"',
+        '-H "Authorization: Bearer $ADLAMRUB_API_TOKEN" "$@"',
         "smoke-clock", *args, "http://127.0.0.1:8080/v1" + path,
         check=False,
     )
@@ -47,7 +47,7 @@ def agent_events(run_id):
 
 
 def clock_turn(timeout):
-    chat_model = compose("exec", "-T", "agent", "printenv", "BURMALDA_MODEL").stdout.strip()
+    chat_model = compose("exec", "-T", "agent", "printenv", "ADLAMRUB_MODEL").stdout.strip()
     session = api("/sessions", {"title": "Clock smoke test"})
     start = time.monotonic()
     run = api(f"/sessions/{session['id']}/runs", {

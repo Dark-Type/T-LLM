@@ -4,7 +4,7 @@ services:
       - path: ./.env.gateway.vision
         required: false
     environment:
-      BURMALDA_VISION_ALIAS: burmalda-vision
+      ADLAMRUB_VISION_ALIAS: adlamrub-vision
   litellm:
     volumes:
       - ./deploy/litellm.vision.yaml:/etc/litellm/config.yaml:ro

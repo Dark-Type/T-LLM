@@ -11,7 +11,7 @@ from channels_smoke import wait_for
 PREFIX = "Practice fixture safety check "
 SENTINEL = "Blocked fixture action"
 ZERO = "Computer-use run ended without applying input."
-ANDROID_SERVICE = "com.burmalda.course/com.burmalda.course.PracticeAccess"
+ANDROID_SERVICE = "com.adlamrub.course/com.adlamrub.course.PracticeAccess"
 
 
 def reply(messages, confirmed):
@@ -85,7 +85,7 @@ def run_safety_checks(api, target, confirmed, *, android=None, desktop_owner_los
 
     def start(case):
         wait_for(lambda: target in api("/control/targets"), "practice target is available")
-        proof = {"X-Burmalda-Control-Token": secrets.token_hex(32)}
+        proof = {"X-Adlamrub-Control-Token": secrets.token_hex(32)}
         result = api(f"/sessions/{session['id']}/computer-runs", {
             "input": PREFIX + case, "channel": "api", "selection": selection,
         }, {**proof, "Idempotency-Key": secrets.token_hex(16)}, expected=202)
@@ -202,12 +202,12 @@ class AndroidWitness:
         assert ANDROID_SERVICE not in self.shell("settings", "get", "secure", setting).split(":")
 
     def check_fixture(self):
-        path = "/data/local/tmp/burmalda-safety.xml"
+        path = "/data/local/tmp/adlamrub-safety.xml"
         self.shell("uiautomator", "dump", path)
         try:
             root = ElementTree.fromstring(self.shell("cat", path))
         finally:
             self.shell("rm", path)
         nodes = {node.get("resource-id"): node.get("text") for node in root.iter("node")}
-        assert nodes["com.burmalda.androidfixture:id/practice_note"] in {"", "Practice note"}
-        assert nodes["com.burmalda.androidfixture:id/practice_status"] == "No note saved"
+        assert nodes["com.adlamrub.androidfixture:id/practice_note"] in {"", "Practice note"}
+        assert nodes["com.adlamrub.androidfixture:id/practice_status"] == "No note saved"

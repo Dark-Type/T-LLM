@@ -4,13 +4,19 @@ import Foundation
 struct DeviceVaultSmoke {
     static func main() throws {
         let vault = DeviceVault(service: "com.adlamrub.bluetooth.test.\(UUID())")
+        let previous = DeviceVault(service: "com.adlamrub.bluetooth.test.\(UUID())")
         defer { vault.removeTestItems() }
+        defer { previous.removeTestItems() }
         let original = Credentials(
             mac: "02:00:00:00:00:01", uuid: "fixture-uuid0001",
             localKey: "fixture-key-0001", deviceId: "fixture-device01",
             category: "kg", productId: "fixture1", deviceName: "Fixture", peripheralId: nil
         )
-        let button = try vault.save(name: "Desk Button", kind: .cubetouch, credentials: original, replace: nil)
+        let button = try previous.save(name: "Desk Button", kind: .cubetouch, credentials: original, replace: nil)
+        vault.migrateItems(from: previous.service)
+        let migrated = try vault.credentials(for: button.id)
+        let oldItems = try previous.list()
+        precondition(migrated.0.id == button.id && migrated.1.localKey == original.localKey && oldItems.isEmpty)
         let lock = try vault.save(name: "Door", kind: .lock, credentials: original, replace: nil)
         do {
             _ = try vault.rename(id: button.id, name: "door")
@@ -35,6 +41,6 @@ struct DeviceVaultSmoke {
         let remaining = try vault.list()
         precondition(saved.localKey == replacement.localKey)
         precondition(Set(remaining.map(\.id)) == Set([lock.id, updated.id]))
-        print("Passed private Keychain rename, credential replacement, duplicate handling, and stale registration.")
+        print("Passed private Keychain migration, rename, credential replacement, duplicate handling, and stale registration.")
     }
 }

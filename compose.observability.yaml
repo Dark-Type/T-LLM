@@ -2,7 +2,7 @@ services:
   agent:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-      OTEL_SERVICE_NAME: burmalda-agent
+      OTEL_SERVICE_NAME: adlamrub-agent
     networks: [telemetry]
     depends_on:
       jaeger:
@@ -13,10 +13,10 @@ services:
       LITELLM_OTEL_V2: "true"
       OTEL_EXPORTER: otlp_http
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-      OTEL_SERVICE_NAME: burmalda-litellm
+      OTEL_SERVICE_NAME: adlamrub-litellm
       OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: no_content
     ports:
-      - "127.0.0.1:${BURMALDA_LITELLM_UI_PORT:-4000}:4000"
+      - "127.0.0.1:${ADLAMRUB_LITELLM_UI_PORT:-4000}:4000"
     networks: [telemetry]
     depends_on:
       jaeger:
@@ -25,12 +25,12 @@ services:
   jaeger:
     image: docker.io/jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
     restart: unless-stopped
-    command: ["--config", "/etc/jaeger/burmalda.yaml"]
+    command: ["--config", "/etc/jaeger/adlamrub.yaml"]
     volumes:
-      - ./deploy/jaeger.yaml:/etc/jaeger/burmalda.yaml:ro
+      - ./deploy/jaeger.yaml:/etc/jaeger/adlamrub.yaml:ro
       - jaeger_data:/tmp
     ports:
-      - "127.0.0.1:${BURMALDA_JAEGER_PORT:-16686}:16686"
+      - "127.0.0.1:${ADLAMRUB_JAEGER_PORT:-16686}:16686"
     networks: [telemetry]
 
 networks:

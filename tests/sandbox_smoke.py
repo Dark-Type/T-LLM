@@ -19,6 +19,7 @@ from uuid import uuid4
 TOKEN = "sandbox-smoke-owner-token-keep-local"
 RUNNER_TOKEN = "sandbox-smoke-runner-token-keep-local"
 PREFIX = "mcp__workspace__"
+RUST_SOURCE = 'fn main() { println!("Hello!"); }\n'
 
 
 def tool(call_id, tool_name, **arguments):
@@ -62,6 +63,25 @@ def next_turn(request):
         for message in request["messages"] if message["role"] == "tool"
     }
     user = next(message["content"] for message in reversed(request["messages"]) if message["role"] == "user")
+    if user.startswith("Check secret filtering."):
+        assert user == "Check secret filtering. API_KEY=[REDACTED]", user
+        return [], "Secret masked."
+    if user == "Save a Rust program on my desktop.":
+        assert "request_local_file_save" in names
+        if "save" in results:
+            assert results["save"]["ok"], results
+            return [], "Saved."
+        return [{"id": "save", "type": "function", "function": {
+            "name": "request_local_file_save",
+            "arguments": json.dumps({"folder": "~/Desktop", "name": "fixture.rs", "text": RUST_SOURCE}),
+        }}], None
+    if user == "Can you compile it?":
+        assert PREFIX + "compile_saved_rust" in names
+        if "compile" not in results:
+            return [tool("compile", "compile_saved_rust")], None
+        result = results["compile"]
+        assert result["ok"] and result["value"]["structured_content"]["exit_code"] == 0, result
+        return [], "Rust compilation passed."
     if user == "Check default workspace access.":
         assert names == {"clock_utc"}, names
         if "blocked" not in results:
@@ -146,8 +166,8 @@ def fixture(root):
     )
     (path / "tests" / "check.sh").write_text(
         'set -eu\n[ "$(cat app/value.txt)" = 42 ]\n[ "$(id -u)" != 0 ]\n'
-        'test ! -S /var/run/docker.sock\ntest ! -v BURMALDA_SANDBOX_TOKEN\n'
-        'test ! -v BURMALDA_API_TOKEN\n'
+        'test ! -S /var/run/docker.sock\ntest ! -v ADLAMRUB_SANDBOX_TOKEN\n'
+        'test ! -v ADLAMRUB_API_TOKEN\n'
         'if (printf probe > app/shell-write-probe) 2>/dev/null; then exit 1; fi\n'
         'if (printf outside > /sandbox-write-probe) 2>/dev/null; then exit 1; fi\n'
         "awk 'NR > 1 { exit 1 }' /proc/net/route\nprintf 'fixture passed\\n'\n"
@@ -179,23 +199,25 @@ def api(origin, path, data=None, access=None):
         headers.update({"Content-Type": "application/json", "Idempotency-Key": str(uuid4())})
         payload = json.dumps(data).encode()
     if access:
-        headers["X-Burmalda-Tool-Access"] = access
+        headers["X-Adlamrub-Tool-Access"] = access
     with urlopen(Request(origin + path, payload, headers), timeout=5) as response:
         return json.load(response)
 
 
 def smoke(root, gateway):
     workspace = fixture(root)
-    runner = "burmalda-sandbox-smoke-" + uuid4().hex
-    image = os.getenv("SANDBOX_TEST_IMAGE", "burmalda-sandbox:local")
+    runner = "adlamrub-sandbox-smoke-" + uuid4().hex
+    image = os.getenv("SANDBOX_TEST_IMAGE", "adlamrub-sandbox:local")
+    compiler = os.getenv("SANDBOX_TEST_RUST_IMAGE", "")
     docker("run", "--rm", "-d", "--name", runner, "-p", "127.0.0.1::8090",
            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges:true",
            "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock,readonly",
-           "-e", f"BURMALDA_SANDBOX_WORKSPACE={workspace}",
-           "-e", f"BURMALDA_SANDBOX_UID={os.getuid()}",
-           "-e", f"BURMALDA_SANDBOX_GID={os.getgid()}",
-           "-e", f"BURMALDA_SANDBOX_TOKEN={RUNNER_TOKEN}",
-           "-e", f"BURMALDA_SANDBOX_IMAGE={image}", image)
+           "-e", f"ADLAMRUB_SANDBOX_WORKSPACE={workspace}",
+           "-e", f"ADLAMRUB_SANDBOX_UID={os.getuid()}",
+           "-e", f"ADLAMRUB_SANDBOX_GID={os.getgid()}",
+           "-e", f"ADLAMRUB_SANDBOX_TOKEN={RUNNER_TOKEN}",
+           "-e", f"ADLAMRUB_SANDBOX_RUST_IMAGE={compiler}",
+           "-e", f"ADLAMRUB_SANDBOX_IMAGE={image}", image)
     agent = None
     try:
         runner_origin = "http://" + docker("port", runner, "8090/tcp").strip()
@@ -205,19 +227,19 @@ def smoke(root, gateway):
             agent_port = socket_reservation.getsockname()[1]
         env = {
             **os.environ,
-            "BURMALDA_API_TOKEN": TOKEN,
-            "BURMALDA_GATEWAY_URL": f"http://127.0.0.1:{gateway.server_port}/v1",
-            "BURMALDA_GATEWAY_KEY": "test-gateway-key",
-            "BURMALDA_MODEL": "workspace-test",
-            "BURMALDA_BIND": f"127.0.0.1:{agent_port}",
-            "BURMALDA_DB": str(root / "test.sqlite3"),
-            "BURMALDA_SANDBOX_MCP_URL": runner_origin + "/mcp",
-            "BURMALDA_SANDBOX_TOKEN": RUNNER_TOKEN,
-            "BURMALDA_MCP_SERVERS": "[]",
+            "ADLAMRUB_API_TOKEN": TOKEN,
+            "ADLAMRUB_GATEWAY_URL": f"http://127.0.0.1:{gateway.server_port}/v1",
+            "ADLAMRUB_GATEWAY_KEY": "test-gateway-key",
+            "ADLAMRUB_MODEL": "workspace-test",
+            "ADLAMRUB_BIND": f"127.0.0.1:{agent_port}",
+            "ADLAMRUB_DB": str(root / "test.sqlite3"),
+            "ADLAMRUB_SANDBOX_MCP_URL": runner_origin + "/mcp",
+            "ADLAMRUB_SANDBOX_TOKEN": RUNNER_TOKEN,
+            "ADLAMRUB_MCP_SERVERS": "[]",
         }
         log_path = root / "agent.log"
         with log_path.open("w") as log:
-            agent = subprocess.Popen(["target/debug/burmalda-agent"], env=env, stderr=log)
+            agent = subprocess.Popen(["target/debug/adlamrub-agent"], env=env, stderr=log)
         origin = f"http://127.0.0.1:{agent_port}"
         ready(origin + "/healthz")
         def check_run(title, text, answer, access=None, review=None):
@@ -240,6 +262,7 @@ def smoke(root, gateway):
             assert run["status"] == "succeeded" and run["output"] == answer, run
 
         check_run("Safe default", "Check default workspace access.", "Workspace access denied.")
+        check_run("Secret masking", "Check secret filtering. API_KEY=synthetic-key-for-ci", "Secret masked.")
         assert not (workspace / "permission-probe.txt").exists()
 
         def review_edit(action):
@@ -277,6 +300,48 @@ def smoke(root, gateway):
         assert not (workspace / "app" / "shell-write-probe").exists()
         assert (workspace / "app" / "value.txt").read_text() == "42\n"
         assert (root / "outside.txt").read_text() == "outside the fixture workspace\n"
+        if compiler:
+            session = api(origin, "/v1/sessions", {"title": "Saved Rust fixture"})
+
+            def submit(text):
+                return api(origin, f"/v1/sessions/{session['id']}/runs",
+                           {"channel": "desktop", "input": text}, access="ask")
+
+            def wait(run, fetch):
+                base = f"/v1/runs/{run['id']}"
+                end = time.monotonic() + 30
+                while time.monotonic() < end:
+                    result = fetch(base)
+                    if result:
+                        return result
+                    time.sleep(0.1)
+                raise AssertionError(api(origin, base))
+
+            def pending(base):
+                return next((item for item in api(origin, base + "/approvals")
+                             if item["status"] == "pending"), None)
+
+            def completed(base):
+                state = api(origin, base)
+                return state if state["status"] in {"succeeded", "failed", "cancelled"} else None
+
+            save = submit("Save a Rust program on my desktop.")
+            approval = wait(save, pending)
+            path = f"/v1/runs/{save['id']}/approvals/{approval['id']}/local-file"
+            claim = api(origin, path + "/claim", {})
+            assert claim["file"]["text"] == RUST_SOURCE
+            (root / "fixture.rs").write_text(claim["file"]["text"])
+            assert api(origin, path + "/result", {"lease": claim["lease"], "outcome": "saved"})
+            assert wait(save, completed)["output"] == "Saved."
+
+            job = submit("Can you compile it?")
+            approval = wait(job, pending)
+            action = approval["action"]
+            assert action["tool"] == "compile_saved_rust"
+            assert action["arguments"]["file"] == claim["file"] and action["arguments"]["network"] == "none"
+            api(origin, f"/v1/runs/{job['id']}/approvals/{approval['id']}", {"decision": "approve"})
+            assert wait(job, completed)["output"] == "Rust compilation passed."
+            print("Passed follow-up compilation of the exact approved Rust source in Docker.")
         print("Passed review, denial, stale edit rejection, atomic edit, sandboxed tests, path rejection, deadline, and output bounds.")
     except BaseException:
         print(docker("logs", runner))

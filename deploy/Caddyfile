@@ -12,7 +12,7 @@
 	}
 }
 
-{$BURMALDA_DOMAIN} {
+{$ADLAMRUB_DOMAIN} {
 	header {
 		Strict-Transport-Security "max-age=86400"
 		X-Content-Type-Options nosniff

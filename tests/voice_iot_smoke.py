@@ -35,7 +35,7 @@ class Fixture(BaseHTTPRequestHandler):
             content_type = self.headers["Content-Type"].encode()
             multipart = BytesParser(policy=policy.default).parsebytes(b"Content-Type: " + content_type + b"\r\n\r\n" + body)
             parts = {part.get_param("name", header="content-disposition"): part for part in multipart.iter_parts()}
-            assert parts["model"].get_content() == "burmalda-transcribe"
+            assert parts["model"].get_content() == "adlamrub-transcribe"
             assert parts["file"].get_payload(decode=True) == recording()
             self.server.requests.append("voice")
             result = {"text": "  ActivateCubeTouch\tthen PressFingerbotOnce.  "}
@@ -89,15 +89,15 @@ def run(stack):
     upstream = f"http://127.0.0.1:{server.server_port}"
     token = secrets.token_urlsafe(32)
     log = stack.enter_context((root / "agent.log").open("w+"))
-    binary = "burmalda-agent.exe" if os.name == "nt" else "burmalda-agent"
+    binary = "adlamrub-agent.exe" if os.name == "nt" else "adlamrub-agent"
     agent = subprocess.Popen([str(Path("target/debug", binary).resolve())], stdout=log, stderr=log,
-        env={**os.environ, "BURMALDA_BIND": "127.0.0.1:0", "BURMALDA_DB": str(root / "agent.sqlite"),
-             "BURMALDA_API_TOKEN": token, "BURMALDA_GATEWAY_URL": upstream + "/v1",
-             "BURMALDA_GATEWAY_KEY": "fixture-gateway", "BURMALDA_MODEL": "fixture", "BURMALDA_VOICE_ENABLED": "true",
-             "BURMALDA_CUBETOUCH_BRIDGE_ORIGIN": upstream, "BURMALDA_CUBETOUCH_BRIDGE_TOKEN": "fixture-bridge",
-             "BURMALDA_CUBETOUCH_ENTITY": "button.course_cubetouch", "BURMALDA_CUBETOUCH_LABEL": "Course CubeTouch",
-             "BURMALDA_LIGHT_BRIDGE_ORIGIN": upstream, "BURMALDA_LIGHT_BRIDGE_TOKEN": "fixture-light",
-             "BURMALDA_LIGHT_ENTITY": "light.course_fixture"})
+        env={**os.environ, "ADLAMRUB_BIND": "127.0.0.1:0", "ADLAMRUB_DB": str(root / "agent.sqlite"),
+             "ADLAMRUB_API_TOKEN": token, "ADLAMRUB_GATEWAY_URL": upstream + "/v1",
+             "ADLAMRUB_GATEWAY_KEY": "fixture-gateway", "ADLAMRUB_MODEL": "fixture", "ADLAMRUB_VOICE_ENABLED": "true",
+             "ADLAMRUB_CUBETOUCH_BRIDGE_ORIGIN": upstream, "ADLAMRUB_CUBETOUCH_BRIDGE_TOKEN": "fixture-bridge",
+             "ADLAMRUB_CUBETOUCH_ENTITY": "button.course_cubetouch", "ADLAMRUB_CUBETOUCH_LABEL": "Course CubeTouch",
+             "ADLAMRUB_LIGHT_BRIDGE_ORIGIN": upstream, "ADLAMRUB_LIGHT_BRIDGE_TOKEN": "fixture-light",
+             "ADLAMRUB_LIGHT_ENTITY": "light.course_fixture"})
     stack.callback(kill, agent)
 
     def location():
@@ -147,7 +147,7 @@ def run(stack):
     for index, (prompt, access, decision, light_state) in enumerate(scenarios):
         headers = {"Idempotency-Key": f"fixture-action-{index}"}
         if access:
-            headers["X-Burmalda-Tool-Access"] = access
+            headers["X-Adlamrub-Tool-Access"] = access
         started = api(f"/sessions/{session['id']}/runs", {"input": prompt, "channel": "api"}, status=202, **headers)
         route = f"/runs/{started['id']}"
         if decision:

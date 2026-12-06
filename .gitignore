@@ -12,9 +12,9 @@ __pycache__/
 /.env.cubetouch
 .DS_Store
 /telegram-state.json
-/apps/burmalda-gui/node_modules/
-/apps/burmalda-gui/src-tauri/target/
-/apps/burmalda-gui/src-tauri/gen/
-/apps/burmalda-gui/src-tauri/device/android/build/
-/apps/burmalda-gui/src-tauri/device/android/.tauri/
-/apps/burmalda-gui/artifacts/
+/apps/adlamrub-gui/node_modules/
+/apps/adlamrub-gui/src-tauri/target/
+/apps/adlamrub-gui/src-tauri/gen/
+/apps/adlamrub-gui/src-tauri/device/android/build/
+/apps/adlamrub-gui/src-tauri/device/android/.tauri/
+/apps/adlamrub-gui/artifacts/

@@ -1,7 +1,7 @@
 services:
   litellm:
     environment:
-      BURMALDA_OLLAMA_URL: ${BURMALDA_EXTERNAL_OLLAMA_URL:?Set the private Ollama URL}
+      ADLAMRUB_OLLAMA_URL: ${ADLAMRUB_EXTERNAL_OLLAMA_URL:?Set the private Ollama URL}
     networks: !override [model_api, database, provider_egress]
     depends_on: !override
       postgres:

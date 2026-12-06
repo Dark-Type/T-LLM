@@ -4,9 +4,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -21,14 +23,30 @@ BOT_TOKEN = "12345:fixture-token"
 OWNER = 501
 API = "http://127.0.0.1:18765"
 FIXTURE = "http://127.0.0.1:18766"
-APP_ID = "com.burmalda.assistant"
+APP_ID = "com.adlamrub.assistant"
 ORIGINAL = "Remember Cedar Observatory."
 HOLD = "Hold this run for cancellation."
 COMPUTER = "Enter the practice note using computer control."
+WIFI_PRESS = "Turn the configured light on."
+HOME_FILE_PROMPT = "Create an empty file named home-save-fixture.txt in my home folder."
+HOME_FILE_NAME = "home-save-fixture.txt"
+PRESS_DEVICE = {"id": "b812f714-3cc1-4ada-8b6f-bb60055f9a0e", "name": "ClickerFlicker", "kind": "cubetouch"}
+PRESS_KEY = "fixture-key-0001"
+LIGHT_TOKEN = "fixture-light-token"
+DEVICE_MODEL_KEY = "fixture-device-model-token-at-least-32"
 COMPUTER_STOP = "Stop before entering the practice note."
 PRACTICE_NOTE = "The fixture note was typed."
-LOCAL_FILE_PROMPT = "Save a new text file on the device."
-LOCAL_FILE_NAME = "approved-local-file.txt"
+LOCAL_FILE_PROMPT = "Create a console program in Rust that asks for my name and then greets me. Save it to your desktop."
+LOCAL_FILE_NAME = "greet.rs"
+LOCAL_FILE_TEXT = '''use std::io;
+
+fn main() {
+    println!("What is your name?");
+    let mut name = String::new();
+    io::stdin().read_line(&mut name).unwrap();
+    println!("Hello, {}!", name.trim());
+}
+'''
 
 
 def computer_reply(messages, with_click=False):
@@ -104,6 +122,49 @@ class Fixture:
         self.gui = []
         self.fail_ack = True
         self.original_calls = 0
+        self.light_changes = []
+        self.device_prompts = []
+
+
+    def install_ble_fixture(self, root):
+        self.verified = root / "device.json"
+        self.presses = root / "presses.jsonl"
+        driver = root / "ble-fixture"
+        driver.write_text(f"""#!{sys.executable}
+import json
+from pathlib import Path
+import sys
+
+verified = Path({str(self.verified)!r})
+presses = Path({str(self.presses)!r})
+device = {PRESS_DEVICE!r}
+operation, *args = sys.argv[1:]
+if operation == "--vault-list":
+    print(verified.read_text() if verified.exists() else "[]")
+elif operation == "--vault-add":
+    request = json.load(sys.stdin)
+    assert request["name"] == device["name"] and request["replace"] is None
+    assert json.loads(request["paste"]) == {{
+        "mac": "02:00:00:00:00:01", "uuid": "fixture-uuid0001",
+        "localKey": {PRESS_KEY!r}, "deviceId": "fixture-device01",
+        "category": "kg", "productId": "fixture1", "deviceName": "Fingerbot",
+    }}
+    verified.write_text(json.dumps([device]))
+    print(json.dumps(device))
+else:
+    assert operation == "--vault-run" and args == [device["id"], "press"]
+    assert verified.exists()
+    attempts = len(presses.read_text().splitlines()) if presses.exists() else 0
+    with presses.open("a") as log:
+        print(json.dumps(args), file=log)
+    if attempts == 1:
+        import os
+        import signal
+        os.kill(os.getpid(), signal.SIGTERM)
+    print(json.dumps({{"acknowledged": True, "requested_trigger_reported": attempts == 0}}))
+""")
+        driver.chmod(0o700)
+        return str(driver)
 
     def update(self, text, user=OWNER, kind="private", sender=None, forwarded=False):
         with self.condition:
@@ -128,6 +189,11 @@ class Handler(BaseHTTPRequestHandler):
             fixture.gui.append(body.decode())
             return self.reply({"status": "ok"})
         data = json.loads(body)
+        if self.path == "/api/services/light/turn_on":
+            assert self.headers["Authorization"] == "Bearer " + LIGHT_TOKEN
+            assert data == {"entity_id": "light.fixture_only"}
+            fixture.light_changes.append(data)
+            return self.reply([])
         if self.path == "/bot" + BOT_TOKEN + "/getUpdates":
             offset = data["offset"] or 0
             with fixture.condition:
@@ -146,9 +212,58 @@ class Handler(BaseHTTPRequestHandler):
             fixture.replies.append(data["text"])
             return self.reply({"ok": True, "result": {"message_id": len(fixture.replies)}})
         if self.path == "/v1/chat/completions":
+            if data["model"] == "adlamrub-device":
+                assert self.headers["Authorization"] == "Bearer " + DEVICE_MODEL_KEY
+                assert PRESS_KEY.encode() not in body and PRESS_DEVICE["id"].encode() not in body
+                content = json.loads(data["messages"][-1]["content"])
+                assert content["devices"] == [{"slot": 1, "name": PRESS_DEVICE["name"], "kind": "cubetouch"}]
+                prompt = content["request"]
+                self.server.fixture.device_prompts.append(prompt)
+                tool, = data["tools"]
+                assert tool["function"]["name"] == "request_device_action"
+                if prompt == "Please do not press it.":
+                    return self.reply({"choices": [{"message": {"content": "Okay."}}]})
+                if prompt != "Press ClickerFlicker once.":
+                    assert content["prior_review"] == {"slot": 1, "action": "press"}
+                return self.reply({"choices": [{"message": {
+                    "tool_calls": [{"id": "local-model-fixture-tool", "type": "function", "function": {
+                        "name": "request_device_action", "arguments": json.dumps({"slot": 1, "action": "press"}),
+                    }}],
+                }}]})
+            assert all(value.encode() not in body for value in (PRESS_KEY, PRESS_DEVICE["id"], PRESS_DEVICE["name"], LIGHT_TOKEN))
             messages = data["messages"]
             prompt = messages[-1]["content"]
             tools = {tool["function"]["name"] for tool in data.get("tools", [])}
+            if prompt in {WIFI_PRESS, HOME_FILE_PROMPT}:
+                light = prompt == WIFI_PRESS
+                tool = "light_set" if light else "request_local_file_save"
+                assert tool in tools
+                assert not light or all(message.get("content") != ORIGINAL for message in messages)
+                arguments = {"state": "on"} if light else {"folder": "~", "name": HOME_FILE_NAME, "text": ""}
+                return self.reply({"choices": [{"finish_reason": "tool_calls", "message": {
+                    "content": None, "tool_calls": [{"id": "wifi-light" if light else "home-file",
+                        "type": "function", "function": {"name": tool, "arguments": json.dumps(arguments)}}],
+                }}]})
+            if messages[-1].get("tool_call_id") == "wifi-light":
+                result = json.loads(prompt)
+                if result["ok"]:
+                    assert result["value"]["status"] == "bridge_accepted"
+                    assert fixture.light_changes == [{"entity_id": "light.fixture_only"}]
+                    answer = "Wi-Fi bridge accepted the action."
+                else:
+                    assert result["error"]["code"] == "approval_denied"
+                    assert not fixture.light_changes
+                    answer = "Wi-Fi action denied."
+                return self.reply({"choices": [{"finish_reason": "stop", "message": {"content": answer}}]})
+            if messages[-1].get("tool_call_id") == "home-file":
+                assert json.loads(prompt)["value"]["status"] == "saved"
+                assert (fixture.file_folder / HOME_FILE_NAME).read_bytes() == b""
+                return self.reply({"choices": [{"finish_reason": "stop", "message": {"content": "Home file saved."}}]})
+            if prompt == "CubeTouch setup check.":
+                assert "cubetouch_press" not in tools and "request_client_cubetouch_press" not in tools
+                return self.reply({"choices": [{"finish_reason": "stop", "message": {
+                    "content": "No CubeTouch is attached to this chat.",
+                }}]})
             if tools == {"computer_observe", "computer_propose", "computer_stop"}:
                 assert messages[1]["content"] in {COMPUTER, COMPUTER_STOP}
                 return self.reply(computer_reply(messages))
@@ -164,17 +279,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"choices": [{"finish_reason": "stop", "message": {"content": "Search denied."}}]})
             if prompt == LOCAL_FILE_PROMPT:
                 assert "request_local_file_save" in tools
+                assert "independently of the server workspace" in messages[0]["content"]
+                assert "'your desktop' and 'my desktop' as ~/Desktop" in messages[0]["content"]
                 return self.reply({"choices": [{"finish_reason": "tool_calls", "message": {
                     "content": None, "tool_calls": [{"id": "local-save", "type": "function", "function": {
                         "name": "request_local_file_save",
-                        "arguments": json.dumps({"folder": str(fixture.file_folder), "name": LOCAL_FILE_NAME, "text": PRACTICE_NOTE}),
+                        "arguments": json.dumps({"folder": str(fixture.file_folder), "name": LOCAL_FILE_NAME, "text": LOCAL_FILE_TEXT}),
                     }}],
                 }}]})
             if messages[-1].get("tool_call_id") == "local-save":
                 outcome = json.loads(prompt)
                 if outcome["ok"]:
                     assert outcome["value"]["status"] == "saved"
-                    assert (fixture.file_folder / LOCAL_FILE_NAME).read_text() == PRACTICE_NOTE
+                    assert (fixture.file_folder / LOCAL_FILE_NAME).read_text() == LOCAL_FILE_TEXT
                     result = "Local file saved."
                 else:
                     assert outcome["error"]["code"] == "approval_denied"
@@ -267,26 +384,40 @@ def adb(*args):
 
 def verify(args, root, fixture, stack):
     fixture.file_folder = root.resolve()
-    env = dict(os.environ, BURMALDA_API_TOKEN=TOKEN, BURMALDA_URL=API,
-               BURMALDA_BIND="127.0.0.1:18765", BURMALDA_DB=str(root / "agent.sqlite3"),
-               BURMALDA_GATEWAY_URL=FIXTURE + "/v1", BURMALDA_MODEL="fixture",
-               BURMALDA_GATEWAY_KEY="fixture", BURMALDA_TELEGRAM_BOT_TOKEN=BOT_TOKEN,
-               BURMALDA_TELEGRAM_API_ORIGIN=FIXTURE, BURMALDA_TELEGRAM_OWNER_ID=str(OWNER),
-               BURMALDA_TELEGRAM_STATE=str(root / "telegram.json"), BURMALDA_SEARXNG_URL=FIXTURE,
-               BURMALDA_COMPUTER_FIXTURE="true",
-               BURMALDA_REMINDERS_ENABLED="true", RUST_LOG="info")
-    for key in ("BURMALDA_CUBETOUCH_BRIDGE_ORIGIN", "BURMALDA_CUBETOUCH_BRIDGE_TOKEN", "BURMALDA_CUBETOUCH_ENTITY"):
+    env = dict(os.environ, ADLAMRUB_API_TOKEN=TOKEN, ADLAMRUB_URL=API,
+               ADLAMRUB_BIND="127.0.0.1:18765", ADLAMRUB_DB=str(root / "agent.sqlite3"),
+               ADLAMRUB_GATEWAY_URL=FIXTURE + "/v1", ADLAMRUB_MODEL="fixture",
+               ADLAMRUB_GATEWAY_KEY="fixture", ADLAMRUB_TELEGRAM_BOT_TOKEN=BOT_TOKEN,
+               ADLAMRUB_TELEGRAM_API_ORIGIN=FIXTURE, ADLAMRUB_TELEGRAM_OWNER_ID=str(OWNER),
+               ADLAMRUB_TELEGRAM_STATE=str(root / "telegram.json"), ADLAMRUB_SEARXNG_URL=FIXTURE,
+               ADLAMRUB_COMPUTER_FIXTURE="true",
+               ADLAMRUB_REMINDERS_ENABLED="true", RUST_LOG="info",
+               ADLAMRUB_LIGHT_BRIDGE_ORIGIN=FIXTURE, ADLAMRUB_LIGHT_BRIDGE_TOKEN=LIGHT_TOKEN,
+               ADLAMRUB_LIGHT_ENTITY="light.fixture_only")
+    for key in ("ADLAMRUB_CUBETOUCH_BRIDGE_ORIGIN", "ADLAMRUB_CUBETOUCH_BRIDGE_TOKEN", "ADLAMRUB_CUBETOUCH_ENTITY"):
         env.pop(key, None)
+    env.pop("ADLAMRUB_LOCAL_BLE_DRIVER", None)
+    ble_fixture = args.gui and sys.platform == "darwin"
+    ble_driver = fixture.install_ble_fixture(root) if ble_fixture else None
 
     def launch(binary, name):
         log = stack.enter_context((root / (name + ".log")).open("wb"))
-        process = subprocess.Popen([binary], env=env, stdout=log, stderr=log)
+        process_env = dict(env, HOME=str(fixture.file_folder), ADLAMRUB_LOCAL_BLE_DRIVER=ble_driver) if name == "gui" and ble_fixture else env
+        if name == "gui" and ble_fixture:
+            if args.real_device_model:
+                config = Path.home() / ".config/adlamrub/device-model.env"
+                model_key = next(line.partition("=")[2] for line in config.read_text().splitlines()
+                                 if line.startswith("ADLAMRUB_DEVICE_GATEWAY_KEY="))
+                process_env.update(ADLAMRUB_DEVICE_GATEWAY_KEY=model_key, ADLAMRUB_DEVICE_GATEWAY_PORT="4401")
+            else:
+                process_env.update(ADLAMRUB_DEVICE_GATEWAY_KEY=DEVICE_MODEL_KEY, ADLAMRUB_DEVICE_GATEWAY_PORT="18766")
+        process = subprocess.Popen([binary], env=process_env, stdout=log, stderr=log)
         stack.callback(kill, process)
         return process
 
     cli_bin = resolve_bin(args.bins, "adlamrub")
-    bot_bin = resolve_bin(args.bins, "burmalda-telegram")
-    agent_bin = resolve_bin(args.bins, "burmalda-agent")
+    bot_bin = resolve_bin(args.bins, "adlamrub-telegram")
+    agent_bin = resolve_bin(args.bins, "adlamrub-agent")
     backend = launch(agent_bin, "agent")
     wait_for(ready, "Rust backend")
     with urlopen(Request(API + "/v1/integrations/cubetouch", headers={"Authorization": "Bearer " + TOKEN}), timeout=5) as response:
@@ -356,7 +487,7 @@ def verify(args, root, fixture, stack):
     def computer_api(path, data=None, proof=None, key=None, expected=200):
         headers = {"Authorization": "Bearer " + TOKEN}
         if proof:
-            headers["X-Burmalda-Control-Token"] = proof
+            headers["X-Adlamrub-Control-Token"] = proof
         if key:
             headers["Idempotency-Key"] = key
         payload = None
@@ -412,7 +543,13 @@ def verify(args, root, fixture, stack):
 
     if args.gui or args.apk:
         if args.gui:
-            launch(str(args.gui.resolve(strict=True)), "gui")
+            gui = args.gui.resolve(strict=True)
+            if sys.platform == "darwin" and gui.suffix == ".app":
+                with (gui / "Contents/Info.plist").open("rb") as metadata:
+                    info = plistlib.load(metadata)
+                assert info["NSBluetoothAlwaysUsageDescription"].strip()
+                gui = gui / "Contents/MacOS" / info["CFBundleExecutable"]
+            launch(str(gui), "gui")
         else:
             adb("install", "-r", str(args.apk.resolve(strict=True)))
             for port in ("18765", "18766"):
@@ -420,7 +557,7 @@ def verify(args, root, fixture, stack):
                 stack.callback(adb, "reverse", "--remove", "tcp:" + port)
             stack.callback(adb, "shell", "am", "force-stop", APP_ID)
             adb("shell", "monkey", "-p", APP_ID, "-c", "android.intent.category.LAUNCHER", "1")
-        wait_for(lambda: fixture.gui, "Tauri GUI round trip", timeout=100)
+        wait_for(lambda: fixture.gui, "Tauri GUI round trip", timeout=230 if args.real_device_model else 100)
         assert fixture.gui[-1] == "ok", fixture.gui[-1]
         runs = cli("history", session)
         channel = "android" if args.apk else "desktop"
@@ -428,9 +565,32 @@ def verify(args, root, fixture, stack):
             ("telegram", "succeeded"), ("cli", "succeeded"),
             (channel, "succeeded"), (channel, "cancelled"), (channel, "succeeded"),
         ], runs
-        assert runs[-1]["input"] == "Activate CubeTouch once.", runs
+        assert runs[-1]["input"] == "Tell me the current time.", runs
         if args.gui:
-            assert (fixture.file_folder / LOCAL_FILE_NAME).read_text() == PRACTICE_NOTE
+            assert (fixture.file_folder / LOCAL_FILE_NAME).read_text() == LOCAL_FILE_TEXT
+        wifi, = [item for item in cli("sessions") if item["title"] == "IoT · Shared handoff"]
+        wifi_runs = cli("history", wifi["id"])
+        assert [item["input"] for item in wifi_runs] == [WIFI_PRESS, WIFI_PRESS]
+        assert [item["output"] for item in wifi_runs] == ["Wi-Fi action denied.", "Wi-Fi bridge accepted the action."]
+        assert fixture.light_changes == [{"entity_id": "light.fixture_only"}]
+        print("Passed isolated Wi-Fi chat and one authenticated bridge request after exact approval.")
+        if ble_fixture:
+            assert (fixture.file_folder / HOME_FILE_NAME).read_bytes() == b""
+            assert json.loads(fixture.verified.read_text()) == [PRESS_DEVICE]
+            assert [json.loads(line) for line in fixture.presses.read_text().splitlines()] == [
+                [PRESS_DEVICE["id"], "press"],
+            ] * 3
+            if not args.real_device_model:
+                assert fixture.device_prompts == [
+                    "Press ClickerFlicker once.", "Please do not press it.", "Could you give it one quick tap?",
+                    "Do it again.", "Do it again.",
+                ]
+            benchmark, = [item for item in cli("sessions") if item["title"] == "GUI CubeTouch benchmark"]
+            assert not cli("history", benchmark["id"])
+            with sqlite3.connect(root / "agent.sqlite3") as database:
+                dump = "\n".join(database.iterdump())
+                assert all(value not in dump for value in (PRESS_KEY, PRESS_DEVICE["id"], PRESS_DEVICE["name"]))
+            print("Passed local model tool calling, one invocation per approved press, and separate crash and confirmation messages.")
     fixture.update("/new Permission fixture")
     wait_for(lambda: any("Permission fixture" in reply for reply in fixture.replies), "Create Telegram permission fixture")
     permission_session = cli("sessions")[-1]["id"]
@@ -471,7 +631,9 @@ def verify(args, root, fixture, stack):
 
     unavailable = cli("send", permission_session, "CubeTouch setup check.", "--tool-access", "cubetouch")
     result = cli("watch", unavailable["id"])
-    assert result["status"] == "failed" and result["error"]["code"] == "cubetouch_unconfigured", result
+    assert result["status"] == "failed" and result["error"]["code"] == "cubetouch_unconfigured" or (
+        result["status"] == "succeeded" and result["output"] == "No CubeTouch is attached to this chat."
+    ), result
 
     proof = "4" * 64
     job = computer_api(route, request, proof, "restart-computer-fixture", 202)
@@ -479,7 +641,7 @@ def verify(args, root, fixture, stack):
     approvals = f"/runs/{run_id}/approvals"
     item = wait_for(lambda: next(iter(computer_api(approvals, proof=proof)), None), "Computer input before restart")
     kill(backend)
-    env["BURMALDA_COMPUTER_FIXTURE"] = "false"
+    env["ADLAMRUB_COMPUTER_FIXTURE"] = "false"
     launch(agent_bin, "agent-restart")
     wait_for(ready, "Rust backend after restart")
     assert computer_api("/control/targets") == []
@@ -501,9 +663,11 @@ def main():
     gui = parser.add_mutually_exclusive_group()
     gui.add_argument("--gui", type=Path)
     gui.add_argument("--apk", type=Path)
+    parser.add_argument("--real-device-model", action="store_true",
+                        help="Use Qwen through the local device gateway with the fake Bluetooth companion.")
     args = parser.parse_args()
     fixture = Fixture()
-    with tempfile.TemporaryDirectory(prefix="burmalda-channels-") as directory:
+    with tempfile.TemporaryDirectory(prefix="adlamrub-channels-") as directory:
         root = Path(directory)
         with ExitStack() as stack:
             server = ThreadingHTTPServer(("127.0.0.1", 18766), Handler)

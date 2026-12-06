@@ -101,9 +101,9 @@ def exchange(client, code, redirect, verifier):
 
 def write_env(path, client, token):
     values = {
-        "BURMALDA_GOOGLE_CLIENT_ID": client["client_id"],
-        "BURMALDA_GOOGLE_CLIENT_SECRET": client["client_secret"],
-        "BURMALDA_GOOGLE_REFRESH_TOKEN": token,
+        "ADLAMRUB_GOOGLE_CLIENT_ID": client["client_id"],
+        "ADLAMRUB_GOOGLE_CLIENT_SECRET": client["client_secret"],
+        "ADLAMRUB_GOOGLE_REFRESH_TOKEN": token,
     }
     if any(not isinstance(value, str) or not value or any(ch in value for ch in "'\\\r\n\x00")
            for value in values.values()):

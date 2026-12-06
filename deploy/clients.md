@@ -7,9 +7,9 @@ Use the same server origin and owner token in every client. The backend owns ses
 Build the channel binaries from the project root.
 
 ```sh
-cargo build --locked -p burmalda-channels
-export BURMALDA_URL=http://127.0.0.1:8080
-export BURMALDA_API_TOKEN=your-owner-token
+cargo build --locked -p adlamrub-channels
+export ADLAMRUB_URL=http://127.0.0.1:8080
+export ADLAMRUB_API_TOKEN=your-owner-token
 ./target/debug/adlamrub sessions
 ```
 
@@ -43,13 +43,13 @@ A Telegram reminder request can be reviewed in the CLI or GUI using the run ID r
 
 ## Enable Telegram
 
-Create a private bot via BotFather and configure its token as `BURMALDA_TELEGRAM_BOT_TOKEN`. Set `BURMALDA_TELEGRAM_OWNER_ID` to your numeric Telegram user ID. The bot accepts text from that user in the owner's private chat. The Compose override saves the Telegram update offset, session selection, and pending watches in its own volume. [Telegram bot setup](https://core.telegram.org/bots/features#botfather), [Telegram Bot API](https://core.telegram.org/bots/api)
+Create a private bot via BotFather and configure its token as `ADLAMRUB_TELEGRAM_BOT_TOKEN`. Set `ADLAMRUB_TELEGRAM_OWNER_ID` to your numeric Telegram user ID. The bot accepts text from that user in the owner's private chat. The Compose override saves the Telegram update offset, session selection, and pending watches in its own volume. [Telegram bot setup](https://core.telegram.org/bots/features#botfather), [Telegram Bot API](https://core.telegram.org/bots/api)
 
 ```sh
 docker compose -f compose.yaml -f compose.telegram.yaml up -d --build --wait telegram
 ```
 
-Start the [base stack](README.md#start-locally) first so it has an inference key. To run the bot outside Docker, set the same four variables and launch `target/debug/burmalda-telegram`. Set `BURMALDA_TELEGRAM_STATE` to choose a state file. Run one polling bot per token.
+Start the [base stack](README.md#start-locally) first so it has an inference key. To run the bot outside Docker, set the same four variables and launch `target/debug/adlamrub-telegram`. Set `ADLAMRUB_TELEGRAM_STATE` to choose a state file. Run one polling bot per token.
 
 In the Telegram chat, send `/new Project notes` and a regular message. The bot replies with the session and run UUIDs and sends the final result. Run `adlamrub watch RUN_ID` in the CLI to follow the pending turn, or `adlamrub history SESSION_ID` to reopen it and send a follow-up. A direct `/task reminder <message>` grants the reminder tool for one run. Telegram also supports `web-search`, `calendar-read`, and `github-read` in `/task`, and the commands `/sessions`, `/session <UUID>`, `/history`, `/watch [run UUID]`, `/status [run UUID]`, and `/cancel [run UUID]`. Use a separate session for private material you would not send to Telegram. [Scope reference](security.md#run-permissions)
 
@@ -58,7 +58,7 @@ In the Telegram chat, send `/new Project notes` and a regular message. The bot r
 Install the host dependencies listed by Tauri. Use Node 22 and the Rust toolchain from CI. The bundled WebView interface shares one codebase across macOS, Linux, Windows, and Android. The GUI keeps the owner token in memory and remembers the server and selection for reconnecting. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
-cd apps/burmalda-gui
+cd apps/adlamrub-gui
 npm ci
 npm run tauri -- dev
 ```
@@ -77,7 +77,7 @@ For a local Android emulator, use `adb reverse tcp:8080 tcp:8080` and enter `htt
 
 ## Try the simulated computer-use target
 
-Set `BURMALDA_COMPUTER_FIXTURE=true` on the local backend and restart it. The GUI shows **Fixture device · Practice form (simulated)** under **Computer-use target**. Select it, ask the assistant to enter a sample note, review the exact input, and approve or stop the session. The fixture changes an in-memory form.
+Set `ADLAMRUB_COMPUTER_FIXTURE=true` on the local backend and restart it. The GUI shows **Fixture device · Practice form (simulated)** under **Computer-use target**. Select it, ask the assistant to enter a sample note, review the exact input, and approve or stop the session. The fixture changes an in-memory form.
 
 The channel smoke test enables the fixture and uses a deterministic model response. It covers the owner API and checks the target picker, approval preview, and one approved change when invoked with the GUI. [Computer-use contract](../contracts/computer-use-v1.md)
 
@@ -86,12 +86,12 @@ The channel smoke test enables the fixture and uses a deterministic model respon
 Use macOS 15.2 or later and an SDK that includes ScreenCaptureKit 15.2 APIs. Build the native companion and separate practice app, then start the local demo. The demo launches both apps and a native Rust backend with a deterministic loopback gateway.
 
 ```sh
-sh apps/burmalda-macos-control/build.sh
-cargo build --locked -p burmalda-agent
+sh apps/adlamrub-macos-control/build.sh
+cargo build --locked -p adlamrub-agent
 python3 -B tests/macos_computer_smoke.py
 ```
 
-Open the Tauri app separately or pass the path to a desktop build using `--gui`. To start the GUI from source, run `npm --prefix apps/burmalda-gui run tauri -- dev` in a separate terminal.
+Open the Tauri app separately or pass the path to a desktop build using `--gui`. To start the GUI from source, run `npm --prefix apps/adlamrub-gui run tauri -- dev` in a separate terminal.
 
 1. In **Adlamrub Computer Control**, use **Allow Accessibility** and enable this companion in **System Settings → Privacy & Security → Accessibility**. Use **Choose practice window** and select **Adlamrub Practice Form** in the macOS picker. The native companion shows the captured preview. If macOS requests Screen & System Audio Recording permission for the companion, follow its prompt and select the window again.
 2. Connect the Adlamrub Tauri GUI to the loopback address with the temporary token printed by the demo. Create a session, refresh the target list, and choose **This Mac · Adlamrub Practice Form**. The selection lasts two minutes.
@@ -99,15 +99,15 @@ Open the Tauri app separately or pass the path to a desktop build using `--gui`.
 
 Use `python3 -B tests/macos_computer_smoke.py --check-startup` to verify that the native companion accepts only its configured peer before window selection. This check requires an interactive desktop and does not prompt for Accessibility or capture access.
 
-To use an existing local LiteLLM instead of the deterministic demo, run the native Rust backend on loopback with `BURMALDA_MAC_CONTROL_SOCKET` set to a fresh socket in a short, private directory. Launch the companion with `--socket PATH --agent-pid PID` after the backend starts. For this milestone the gateway may run in Docker and the backend and companion both run on the Mac. The capture preview stays local to the companion. The model receives the text and controls from Accessibility.
+To use an existing local LiteLLM instead of the deterministic demo, run the native Rust backend on loopback with `ADLAMRUB_MAC_CONTROL_SOCKET` set to a fresh socket in a short, private directory. Launch the companion with `--socket PATH --agent-pid PID` after the backend starts. For this milestone the gateway may run in Docker and the backend and companion both run on the Mac. The capture preview stays local to the companion. The model receives the text and controls from Accessibility.
 
 ## Try the Windows and GNOME Wayland practice form
 
 Build the native Rust backend on the desktop you intend to control and start the Tauri GUI as for the macOS demo. On Windows, use Windows 10 build 19041 or later and the .NET 8 SDK. Run these commands from the repo root in PowerShell.
 
 ```powershell
-cargo build --locked -p burmalda-agent
-dotnet build apps/burmalda-windows-control/Adlamrub.WindowsControl.csproj -o target/windows-control/companion
+cargo build --locked -p adlamrub-agent
+dotnet build apps/adlamrub-windows-control/Adlamrub.WindowsControl.csproj -o target/windows-control/companion
 $companion = (Resolve-Path target/windows-control/companion/Adlamrub.WindowsControl.exe).Path
 $command = ConvertTo-Json -Compress -InputObject @($companion)
 python -B tests/native_computer_smoke.py --desktop-companion "$command"
@@ -119,8 +119,8 @@ On a GNOME Wayland session, install the GNOME portal backend, PipeWire, GStreame
 sudo apt install xdg-desktop-portal-gnome pipewire gstreamer1.0-pipewire \
   gstreamer1.0-plugins-base python3-gi python3-gi-cairo gir1.2-gtk-4.0 \
   gir1.2-atspi-2.0 gir1.2-gst-plugins-base-1.0 at-spi2-core
-cargo build --locked -p burmalda-agent
-command_json=$(/usr/bin/python3 -c 'import json, pathlib; print(json.dumps(["/usr/bin/python3", "-B", str(pathlib.Path("apps/burmalda-linux-control/companion.py").resolve())]))')
+cargo build --locked -p adlamrub-agent
+command_json=$(/usr/bin/python3 -c 'import json, pathlib; print(json.dumps(["/usr/bin/python3", "-B", str(pathlib.Path("apps/adlamrub-linux-control/companion.py").resolve())]))')
 /usr/bin/python3 -B tests/native_computer_smoke.py --desktop-companion "$command_json"
 ```
 
@@ -128,18 +128,18 @@ command_json=$(/usr/bin/python3 -c 'import json, pathlib; print(json.dumps(["/us
 2. Connect the Adlamrub GUI with the temporary address and token printed by the demo. Create a session, refresh the GUI's targets, and select the practice form.
 3. Submit the printed sample prompt. Check the exact target, field and text, then approve. The demo verifies the value with a second native accessibility read. The companion's **Stop sharing** button revokes the selection.
 
-The demo uses deterministic model responses and an isolated, temporary database. To test with LiteLLM instead, run the native backend on loopback with `BURMALDA_DESKTOP_COMPANION` set to the same command JSON. Use interpreter or executable paths you control. The GNOME companion reports the compositor's pointer and keyboard capabilities and offers field replacement and button activation through AT-SPI.
+The demo uses deterministic model responses and an isolated, temporary database. To test with LiteLLM instead, run the native backend on loopback with `ADLAMRUB_DESKTOP_COMPANION` set to the same command JSON. Use interpreter or executable paths you control. The GNOME companion reports the compositor's pointer and keyboard capabilities and offers field replacement and button activation through AT-SPI.
 
 ## Try the Android course practice form
 
 Use Android 14 or later, JDK 21, Gradle 8.14, and Android SDK 35. Install both debug APKs on the same local development device or emulator. They must be signed with the same debug key.
 
 ```sh
-gradle -p apps/burmalda-android-control :course:assembleDebug :fixture:assembleDebug
+gradle -p apps/adlamrub-android-control :course:assembleDebug :fixture:assembleDebug
 adb devices
-adb -s DEVICE_SERIAL install -r apps/burmalda-android-control/fixture/build/outputs/apk/debug/fixture-debug.apk
-adb -s DEVICE_SERIAL install -r apps/burmalda-android-control/course/build/outputs/apk/debug/course-debug.apk
-cargo build --locked -p burmalda-agent
+adb -s DEVICE_SERIAL install -r apps/adlamrub-android-control/fixture/build/outputs/apk/debug/fixture-debug.apk
+adb -s DEVICE_SERIAL install -r apps/adlamrub-android-control/course/build/outputs/apk/debug/course-debug.apk
+cargo build --locked -p adlamrub-agent
 ```
 
 1. Open **Adlamrub Course Control** on the device. Use **Enable Practice Controls** to open Android's Accessibility settings, then enable **Adlamrub Practice Controls**.
@@ -183,11 +183,11 @@ In the macOS, Linux, Windows, or Android GUI, reconnect and choose **Voice** in 
 
 On the Mac running the Bluetooth companion, open **Devices**, enter the name you want to use in chat, and paste a single JSON credential object or `TuyaBLEDeviceCredentials(...)` block. Keep the device nearby and choose **Verify and save**. Use **Edit** on an existing device to change its name. Leave the credential field blank for a rename or paste a replacement block to verify and save both changes. The companion stores the block in that Mac's non-synchronizing Keychain. [Apple Keychain synchronization](https://developer.apple.com/documentation/security/ksecattrsynchronizable)
 
-Build the companion using the Swift sources from your SmartLock checkout. Start the native loopback backend with `BURMALDA_LOCAL_BLE_DRIVER` set to the resulting executable path.
+Build the companion using the Swift sources from your SmartLock checkout. Start the native loopback backend with `ADLAMRUB_LOCAL_BLE_DRIVER` set to the resulting executable path.
 
 ```sh
-runner=$(BURMALDA_TUYA_SWIFT_SOURCE=/path/to/SmartLock/SmartLock sh apps/burmalda-cubetouch/build-macos-ble.sh)
-export BURMALDA_LOCAL_BLE_DRIVER="$runner"
+runner=$(ADLAMRUB_TUYA_SWIFT_SOURCE=/path/to/SmartLock/SmartLock sh apps/adlamrub-cubetouch/build-macos-ble.sh)
+export ADLAMRUB_LOCAL_BLE_DRIVER="$runner"
 ```
 
 The local GUI discovers the development bundle or the companion installed under `/Applications` or `~/Applications`. You can also launch the GUI with the same driver path in its environment. Use a stable signing identity for distributed builds.
@@ -196,31 +196,47 @@ Ask “Press Desk button” or “Lock Entry lock.” The app shows the assigned
 
 Ask “Rename Desk button to Lights” to review an exact rename, or “Update the credentials for Lights” to open its local editor after approval. Enter replacement credentials only in Devices. The model gets the device name and update status. Start a new run after a rename to use the new name.
 
-The native backend can use the existing LiteLLM OpenAI route. The model sees registered names, types, and actions. Enrollment and credential lookup use a local process pipe and the macOS Keychain. Keep the BLE companion and native backend on the Bluetooth host. A VPS-hosted backend needs a separate device relay. [OpenAI routing](README.md#opt-in-to-openai-later)
+### Use a separate device chat
+
+On a client with the Bluetooth companion, paste the complete credential block into chat and append `Call it "ClickerFlicker" and activate it.` Adlamrub opens a separate local chat and an enrollment review. Select **Verify and save**, then confirm **Press once** in the device chat. Ask “Do it again” in that chat to request a fresh approval using the saved registration. You can reopen the chat from the sidebar while disconnected.
+
+Bluetooth credentials stay in the native vault. The local client stores the reviewed actions and results in its own chat history. Adlamrub currently uses the macOS companion for direct CubeTouch and supported Bluetooth lock actions.
+
+Start the free local device model on the computer with the Bluetooth companion:
+
+```sh
+./deploy/start-device-model.sh
+```
+
+This starts an authenticated loopback LiteLLM gateway at port 4401 with the existing Qwen3 4B Instruct model in Ollama. The device chat uses native model tool calling to interpret requests and references such as “do it again.” The model receives the current text, public device names and types, and the previous reviewed action. The client validates one proposed tool call, then waits for exact approval before accessing the actual device. Raw credentials, vault IDs, and the Bluetooth chat stay off the VPS. A stopped gateway prevents new Bluetooth proposals. [Qwen3 4B Instruct](https://ollama.com/library/qwen3:4b-instruct) · [LiteLLM Ollama provider](https://docs.litellm.ai/docs/providers/ollama)
+
+The stack reuses the default Compose model volume. For an existing volume with a different name, set `ADLAMRUB_DEVICE_MODEL_VOLUME` when starting it to avoid a second model download. The launcher creates the local gateway key under `~/.config/adlamrub/device-model.env` and waits for the model to load. The desktop app reads the same key file automatically.
+
+Asking the GUI to turn on a configured Home Assistant light, or requesting a press explicitly over Wi-Fi, opens an **IoT** chat on the connected server. The client sends only the normalized request with the scope needed for that action. The server resolves its configured device and authenticates to the bridge after approval, using its configured credential.
 
 ## Use a CubeTouch bridge
 
 The model can propose a CubeTouch press when the connected server has a bridge configured. The native nearby scanner and Tuya BLE device credentials identify the physical device. The button entity and bridge access token configure the assistant's actuation route.
 
-Expose your own CubeTouch as a dedicated Home Assistant `button` entity on a trusted HTTPS instance reachable from the backend. Add `.env.cubetouch` with `BURMALDA_CUBETOUCH_BRIDGE_ORIGIN`, `BURMALDA_CUBETOUCH_BRIDGE_TOKEN`, `BURMALDA_CUBETOUCH_ENTITY`, and optionally `BURMALDA_CUBETOUCH_LABEL`. Start the stack with `-f compose.cubetouch.yaml` alongside `-f compose.yaml`. The configured token belongs on the backend. [Home Assistant REST API](https://contributors.home-assistant.io/core/internals/rest-api/) · [Button integration](https://www.home-assistant.io/integrations/button/)
+Expose your own CubeTouch as a dedicated Home Assistant `button` entity on a trusted HTTPS instance reachable from the backend. Add `.env.cubetouch` with `ADLAMRUB_CUBETOUCH_BRIDGE_ORIGIN`, `ADLAMRUB_CUBETOUCH_BRIDGE_TOKEN`, `ADLAMRUB_CUBETOUCH_ENTITY`, and optionally `ADLAMRUB_CUBETOUCH_LABEL`. Start the stack with `-f compose.cubetouch.yaml` alongside `-f compose.yaml`. The configured token belongs on the backend. [Home Assistant REST API](https://contributors.home-assistant.io/core/internals/rest-api/) · [Button integration](https://www.home-assistant.io/integrations/button/)
 
 Ask the assistant to press your CubeTouch. Review the bridge origin and the exact button entity in the chat before approving. The tool issues one authenticated `button.press` request per consumed approval. A success means the bridge accepted the request. Inspect the physical device to verify movement.
 
-For light control, configure `BURMALDA_LIGHT_BRIDGE_ORIGIN`, `BURMALDA_LIGHT_BRIDGE_TOKEN`, and `BURMALDA_LIGHT_ENTITY` for one Home Assistant `light.*` entity. Optionally set `BURMALDA_LIGHT_LABEL` to its friendly name. Put these settings in the native backend environment or `.env.cubetouch` when using the Compose override. Ask to turn the light on or off and review the exact entity and state in chat. [Home Assistant REST API](https://contributors.home-assistant.io/core/internals/rest-api/)
+For light control, configure `ADLAMRUB_LIGHT_BRIDGE_ORIGIN`, `ADLAMRUB_LIGHT_BRIDGE_TOKEN`, and `ADLAMRUB_LIGHT_ENTITY` for one Home Assistant `light.*` entity. Optionally set `ADLAMRUB_LIGHT_LABEL` to its friendly name. Put these settings in the native backend environment or `.env.cubetouch` when using the Compose override. Ask to turn the light on or off and review the exact entity and state in chat. [Home Assistant REST API](https://contributors.home-assistant.io/core/internals/rest-api/)
 
-For nearby KNOT discovery through the Swift SDK, build with `BURMALDA_QPID_SWIFT_SDK=/path/to/Q-PID sh apps/burmalda-cubetouch/build-macos.sh`. Set `BURMALDA_CUBETOUCH_APP` to the absolute app bundle path before launching the macOS GUI, or open the companion directly. An iOS host can link `AdlamrubCubeTouch`, embed `CubeTouchView`, and declare `NSBluetoothAlwaysUsageDescription`. On Android, set `BURMALDA_QPID_ANDROID_SDK=/path/to/QPID` while building the Tauri APK to enable its native **Nearby CubeTouch** panel. The native panels use KNOT's beta directory for discovery. The documented beta endpoint uses unauthenticated BLE, so the actuating tool uses the authenticated bridge.
+For nearby KNOT discovery through the Swift SDK, build with `ADLAMRUB_QPID_SWIFT_SDK=/path/to/Q-PID sh apps/adlamrub-cubetouch/build-macos.sh`. Set `ADLAMRUB_CUBETOUCH_APP` to the absolute app bundle path before launching the macOS GUI, or open the companion directly. An iOS host can link `AdlamrubCubeTouch`, embed `CubeTouchView`, and declare `NSBluetoothAlwaysUsageDescription`. On Android, set `ADLAMRUB_QPID_ANDROID_SDK=/path/to/QPID` while building the Tauri APK to enable its native **Nearby CubeTouch** panel. The native panels use KNOT's beta directory for discovery. The documented beta endpoint uses unauthenticated BLE, so the actuating tool uses the authenticated bridge.
 
 ### Run one approved press over Bluetooth on macOS
 
-Run the Rust backend directly on the Mac and point it at your LiteLLM gateway. The local bridge listens on loopback and uses the Swift Tuya implementation from the SmartLock checkout. Supply a JSON object with `mac`, `uuid`, `localKey`, `deviceId`, `category`, `productId`, and `deviceName` on standard input from a private location outside the repo. Give both the bridge and the backend the same private `BURMALDA_CUBETOUCH_BRIDGE_TOKEN` of at least 32 ASCII characters. The Tuya credentials go only to the bridge.
+Run the Rust backend directly on the Mac and point it at your LiteLLM gateway. The local bridge listens on loopback and uses the Swift Tuya implementation from the SmartLock checkout. Supply a JSON object with `mac`, `uuid`, `localKey`, `deviceId`, `category`, `productId`, and `deviceName` on standard input from a private location outside the repo. Give both the bridge and the backend the same private `ADLAMRUB_CUBETOUCH_BRIDGE_TOKEN` of at least 32 ASCII characters. The Tuya credentials go only to the bridge.
 
 ```sh
-runner=$(BURMALDA_TUYA_SWIFT_SOURCE=/path/to/SmartLock/SmartLock sh apps/burmalda-cubetouch/build-macos-ble.sh)
+runner=$(ADLAMRUB_TUYA_SWIFT_SOURCE=/path/to/SmartLock/SmartLock sh apps/adlamrub-cubetouch/build-macos-ble.sh)
 "$runner" --probe < /path/to/private/fingerbot.json
 python3 deploy/cubetouch-local-bridge.py --runner "$runner" --port 8784 < /path/to/private/fingerbot.json
 ```
 
-Grant Bluetooth permission if macOS requests it. The probe checks the device's encrypted reply and prints the Mac's Bluetooth identifier for the device. Add that value as `peripheralId` in the private JSON to bind subsequent connections to the verified device. Set `BURMALDA_CUBETOUCH_BRIDGE_ORIGIN=http://127.0.0.1:8784`, `BURMALDA_CUBETOUCH_ENTITY=button.fingerbot`, and `BURMALDA_CUBETOUCH_LABEL=Fingerbot` in the native backend environment. Ask the agent to press the Fingerbot once. The approval shows the button and the local bridge address. The bridge accepts one request per launch and records whether the device acknowledged it.
+Grant Bluetooth permission if macOS requests it. The probe checks the device's encrypted reply and prints the Mac's Bluetooth identifier for the device. Add that value as `peripheralId` in the private JSON to bind subsequent connections to the verified device. Set `ADLAMRUB_CUBETOUCH_BRIDGE_ORIGIN=http://127.0.0.1:8784`, `ADLAMRUB_CUBETOUCH_ENTITY=button.fingerbot`, and `ADLAMRUB_CUBETOUCH_LABEL=Fingerbot` in the native backend environment. Ask the agent to press the Fingerbot once. The approval shows the button and the local bridge address. The bridge accepts one request per launch and records whether the device acknowledged it.
 
 Use `"$runner" --status < /path/to/private/fingerbot.json` to read the current mode and trigger without moving the device. The bridge checks push mode before sending a press. For the `kg` Fingerbot Plus, it uses its dedicated push datapoint and records the trigger state the device reports. Arm travel still requires a physical check. [Fingerbot Plus BLE mapping](https://github.com/ha-tuya-ble/ha_tuya_ble/blob/main/custom_components/tuya_ble/button.py#L180-L194)
 
@@ -236,7 +252,7 @@ adlamrub watch "$run"
 
 ## Enable local visual reasoning
 
-Computer use defaults to accessibility observations and the existing text model. The optional local overlay adds `burmalda-vision` for `qwen3-vl:2b-instruct` and pulls it into the Ollama model volume. The model takes about 1.9 GB on disk. [Ollama Qwen3-VL](https://ollama.com/library/qwen3-vl:2b-instruct)
+Computer use defaults to accessibility observations and the existing text model. The optional local overlay adds `adlamrub-vision` for `qwen3-vl:2b-instruct` and pulls it into the Ollama model volume. The model takes about 1.9 GB on disk. [Ollama Qwen3-VL](https://ollama.com/library/qwen3-vl:2b-instruct)
 
 ```sh
 docker compose -f compose.yaml -f compose.vision.yaml up -d litellm
@@ -244,16 +260,16 @@ sh deploy/create-gateway-key.sh --vision
 docker compose -f compose.yaml -f compose.vision.yaml up -d --build
 ```
 
-For the native macOS companion, use the same picker and owner approval flow. Run the native backend against a loopback LiteLLM listener that serves the local alias and set `BURMALDA_VISION_ALIAS=burmalda-vision` on that backend. When an adapter supplies a valid PNG, only the next completion uses the vision alias. The approval still addresses the exact element from the same accessibility snapshot. Adapters without PNG support use the text path.
+For the native macOS companion, use the same picker and owner approval flow. Run the native backend against a loopback LiteLLM listener that serves the local alias and set `ADLAMRUB_VISION_ALIAS=adlamrub-vision` on that backend. When an adapter supplies a valid PNG, only the next completion uses the vision alias. The approval still addresses the exact element from the same accessibility snapshot. Adapters without PNG support use the text path.
 
 The deterministic smoke test needs no model download. It renders a practice screenshot in memory and checks the text-only route, invalid-frame fallback, vision route, exact approval, and SQLite retention.
 
 ```sh
-cargo build --locked -p burmalda-agent
+cargo build --locked -p adlamrub-agent
 python3 -B tests/vision_smoke.py
 ```
 
-For a real-model benchmark, run native Ollama on the Mac and give LiteLLM both `burmalda-chat` and `burmalda-vision` aliases. Both may point to Qwen3-VL for a single-model benchmark. Launch the test against that gateway. The process ID is the native Ollama server PID and the key file contains only its LiteLLM inference key.
+For a real-model benchmark, run native Ollama on the Mac and give LiteLLM both `adlamrub-chat` and `adlamrub-vision` aliases. Both may point to Qwen3-VL for a single-model benchmark. Launch the test against that gateway. The process ID is the native Ollama server PID and the key file contains only its LiteLLM inference key.
 
 ```sh
 python3 -B tests/vision_smoke.py \
@@ -282,7 +298,7 @@ Ask Adlamrub to create a text file on your Desktop or in a folder you name. Revi
 The smoke test starts the real Rust backend, CLI, and bot against local Telegram and gateway fixtures. It checks owner filtering, retries, shared session history, status polling, cancellation, and reconnect. Each GUI lane runs the same steps in the platform's actual WebView before packaging its build. [Client CI workflow](../.github/workflows/channels.yaml)
 
 ```sh
-cargo build --locked -p burmalda-agent -p burmalda-channels
+cargo build --locked -p adlamrub-agent -p adlamrub-channels
 python3 tests/channels_smoke.py
 ```
 

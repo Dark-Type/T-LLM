@@ -126,12 +126,12 @@ class TestGateway(Handler):
                   for part in item["content"] if part["type"] == "image_url"]
         last_tool = next((item for item in reversed(messages) if item["role"] == "tool"), None)
         if last_tool is None:
-            assert data["model"] == "burmalda-chat" and not images
+            assert data["model"] == "adlamrub-chat" and not images
             response = tool("inspect", "computer_observe", {})
         elif last_tool["tool_call_id"] == "inspect":
             observed = json.loads(last_tool["content"])["value"]
             vision = self.server.mode == "vision"
-            assert data["model"] == ("burmalda-vision" if vision else "burmalda-chat")
+            assert data["model"] == ("adlamrub-vision" if vision else "adlamrub-chat")
             assert bool(images) == vision
             if vision:
                 image, = images
@@ -144,7 +144,7 @@ class TestGateway(Handler):
                 "input": {"kind": "type_text", "text": CODE},
             })
         else:
-            assert data["model"] == "burmalda-chat" and not images
+            assert data["model"] == "adlamrub-chat" and not images
             assert json.loads(last_tool["content"]) == {"ok": True, "value": {"status": "applied"}}
             response = {"choices": [{"finish_reason": "stop", "message": {"content": "Done."}}]}
         return self.reply(response)
@@ -177,13 +177,13 @@ def verify(args, mode, stack, root, rss):
     token = secrets.token_hex(32)
     database = root / "agent.sqlite3"
     log_path = root / "agent.log"
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("BURMALDA_", "OTEL_"))}
-    env.update(BURMALDA_API_TOKEN=token, BURMALDA_BIND="127.0.0.1:0", BURMALDA_DB=str(database),
-               BURMALDA_GATEWAY_URL=gateway, BURMALDA_GATEWAY_KEY=key, BURMALDA_MODEL="burmalda-chat",
-               BURMALDA_MAX_OUTPUT_TOKENS="512",
-               BURMALDA_DESKTOP_COMPANION=json.dumps([sys.executable, "-B", str(Path(__file__).resolve()), "--device", mode]))
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ADLAMRUB_", "OTEL_"))}
+    env.update(ADLAMRUB_API_TOKEN=token, ADLAMRUB_BIND="127.0.0.1:0", ADLAMRUB_DB=str(database),
+               ADLAMRUB_GATEWAY_URL=gateway, ADLAMRUB_GATEWAY_KEY=key, ADLAMRUB_MODEL="adlamrub-chat",
+               ADLAMRUB_MAX_OUTPUT_TOKENS="512",
+               ADLAMRUB_DESKTOP_COMPANION=json.dumps([sys.executable, "-B", str(Path(__file__).resolve()), "--device", mode]))
     if mode != "text":
-        env["BURMALDA_VISION_ALIAS"] = "burmalda-vision"
+        env["ADLAMRUB_VISION_ALIAS"] = "adlamrub-vision"
     log = stack.enter_context(log_path.open("wb"))
     process = subprocess.Popen([str(args.agent.resolve(strict=True))], env=env, stdout=log, stderr=log)
     stack.callback(kill, process)
@@ -207,7 +207,7 @@ def verify(args, mode, stack, root, rss):
     target, = api("/control/targets")
     for i in range(args.repetitions):
         session = api("/sessions", {"title": "Vision fixture"}, {"Idempotency-Key": secrets.token_hex(16)})
-        proof = {"X-Burmalda-Control-Token": secrets.token_hex(32)}
+        proof = {"X-Adlamrub-Control-Token": secrets.token_hex(32)}
         if args.ollama_pid:
             rss.clear()
         start = time.perf_counter()
@@ -248,7 +248,7 @@ def verify(args, mode, stack, root, rss):
         if mode == "vision":
             if args.gateway is None:
                 assert proxy.saw_image
-            images = [entry["elapsed_ms"] for entry in records() if entry.get("model") == "burmalda-vision"
+            images = [entry["elapsed_ms"] for entry in records() if entry.get("model") == "adlamrub-vision"
                       and entry.get("invocation.run_id", entry.get("run_id")) == run_id and "elapsed_ms" in entry]
             assert len(images) == 1, images
             if args.gateway is not None:
@@ -269,7 +269,7 @@ def verify(args, mode, stack, root, rss):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agent", type=Path, default=Path(
-        "target/debug/burmalda-agent.exe" if os.name == "nt" else "target/debug/burmalda-agent"
+        "target/debug/adlamrub-agent.exe" if os.name == "nt" else "target/debug/adlamrub-agent"
     ))
     parser.add_argument("--device", choices=["text", "vision", "invalid"])
     parser.add_argument("--gateway", help="Loopback LiteLLM URL ending in /v1.")
@@ -292,7 +292,7 @@ def main():
         monitor.start()
     try:
         for mode in (["vision"] if args.gateway else ["text", "invalid", "vision"]):
-            with tempfile.TemporaryDirectory(prefix="burmalda-vision-smoke-") as directory, ExitStack() as stack:
+            with tempfile.TemporaryDirectory(prefix="adlamrub-vision-smoke-") as directory, ExitStack() as stack:
                 verify(args, mode, stack, Path(directory), rss)
     finally:
         stop.set()

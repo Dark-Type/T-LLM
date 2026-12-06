@@ -1,0 +1,25 @@
+pub mod agent;
+mod approvals;
+mod client_file;
+mod client_press;
+pub mod computer;
+mod context;
+pub mod gateway;
+pub mod http;
+pub mod integrations;
+pub mod local_ble;
+#[cfg(unix)]
+pub mod local_workspace;
+pub mod mcp;
+pub mod native_workspace;
+mod redact;
+mod registry;
+mod reminders;
+mod sandbox;
+mod skills;
+pub mod store;
+pub mod telemetry;
+mod transport;
+pub mod voice;
+pub mod worker;
+mod workspace;

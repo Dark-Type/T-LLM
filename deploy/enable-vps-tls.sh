@@ -21,18 +21,18 @@ if ! printf '%s\n' "$host" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9]+$
     exit 2
 fi
 
-certbot=/opt/burmalda-certbot/venv/bin/certbot
+certbot=/opt/adlamrub-certbot/venv/bin/certbot
 if [ "$ip" = true ]; then
     set -- --ip-address "$host" --required-profile shortlived
 else
     set -- -d "$host"
 fi
-"$certbot" certonly --webroot -w /var/www/burmalda-acme --cert-name "$host" \
+"$certbot" certonly --webroot -w /var/www/adlamrub-acme --cert-name "$host" \
     --keep-until-expiring --non-interactive --agree-tos --register-unsafely-without-email "$@"
 
-site="/etc/nginx/sites-available/burmalda-$host"
-link="/etc/nginx/sites-enabled/burmalda-$host"
-sed "s/__BURMALDA_NAME__/$host/g" nginx-vps-https.conf > "$site"
+site="/etc/nginx/sites-available/adlamrub-$host"
+link="/etc/nginx/sites-enabled/adlamrub-$host"
+sed "s/__ADLAMRUB_NAME__/$host/g" nginx-vps-https.conf > "$site"
 if [ ! -e "$link" ]; then
     ln -s "$site" "$link"
     if ! nginx -t; then

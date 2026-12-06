@@ -1,0 +1,18 @@
+model_list:
+  - model_name: adlamrub-device
+    litellm_params:
+      model: ollama_chat/qwen3:4b-instruct
+      api_base: http://ollama:11434
+      reasoning_effort: none
+    model_info:
+      supports_function_calling: true
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
+litellm_settings:
+  request_timeout: 140
+  turn_off_message_logging: true
+  redact_messages_in_exceptions: true
+
+router_settings:
+  num_retries: 0

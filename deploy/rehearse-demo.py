@@ -30,15 +30,15 @@ def stage_sources(stage):
 
 
 def isolated_env():
-    prefixes = ("BURMALDA_", "OTEL_", "LITELLM_", "COMPOSE_")
+    prefixes = ("ADLAMRUB_", "OTEL_", "LITELLM_", "COMPOSE_")
     return {key: value for key, value in os.environ.items()
             if not key.startswith(prefixes) and key not in {"OPENAI_API_KEY", "POSTGRES_PASSWORD"}}
 
 
 def verify_local(checks, suffix):
     env = isolated_env()
-    sandbox_image = "burmalda-sandbox:rehearsal-" + suffix
-    run("cargo", "build", "--locked", "-p", "burmalda-agent", "-p", "burmalda-channels", env=env)
+    sandbox_image = "adlamrub-sandbox:rehearsal-" + suffix
+    run("cargo", "build", "--locked", "-p", "adlamrub-agent", "-p", "adlamrub-channels", env=env)
 
     def step(name, *args, step_env=env):
         print(f"\n{name}", flush=True)
@@ -57,7 +57,7 @@ def verify_local(checks, suffix):
         subprocess.run(["docker", "image", "rm", sandbox_image], cwd=ROOT, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
     step("Recall after compaction and restart",
-         "cargo", "test", "--locked", "-p", "burmalda-agent", "--test", "integration",
+         "cargo", "test", "--locked", "-p", "adlamrub-agent", "--test", "integration",
          "compaction_and_vector_recall_survive_restart_and_chat_model_switch", "--", "--exact")
     step("Durable reminder with the client closed", sys.executable, "tests/integrations_smoke.py")
 
@@ -65,16 +65,16 @@ def verify_local(checks, suffix):
 def verify_compose(checks, suffix, stage):
     env = isolated_env()
     env.update(
-        COMPOSE_PROJECT_NAME="burmalda-rehearsal-" + suffix,
+        COMPOSE_PROJECT_NAME="adlamrub-rehearsal-" + suffix,
         COMPOSE_FILE=os.pathsep.join(COMPOSE_FILES),
         COMPOSE_PARALLEL_LIMIT="1",
-        BURMALDA_DOMAIN="localhost",
-        BURMALDA_API_TOKEN=secrets.token_hex(32),
+        ADLAMRUB_DOMAIN="localhost",
+        ADLAMRUB_API_TOKEN=secrets.token_hex(32),
         LITELLM_MASTER_KEY="sk-" + secrets.token_hex(32),
         LITELLM_SALT_KEY="sk-" + secrets.token_hex(32),
         POSTGRES_PASSWORD=secrets.token_hex(24),
-        BURMALDA_JAEGER_PORT="0",
-        BURMALDA_LITELLM_UI_PORT="0",
+        ADLAMRUB_JAEGER_PORT="0",
+        ADLAMRUB_LITELLM_UI_PORT="0",
     )
     stage_sources(stage)
 
@@ -101,11 +101,11 @@ def main():
     parser.add_argument("--report", type=Path, help="Write the captured trace and rehearsal results to JSON.")
     args = parser.parse_args()
     suffix = secrets.token_hex(4)
-    report = (args.report or Path(tempfile.gettempdir()) / f"burmalda-demo-{suffix}.json").resolve()
+    report = (args.report or Path(tempfile.gettempdir()) / f"adlamrub-demo-{suffix}.json").resolve()
     try:
         checks = {}
         verify_local(checks, suffix)
-        with tempfile.TemporaryDirectory(prefix="burmalda-demo-") as directory:
+        with tempfile.TemporaryDirectory(prefix="adlamrub-demo-") as directory:
             evidence = verify_compose(checks, suffix, Path(directory))
         evidence.update(environment="local fixture rehearsal", checks_seconds=checks)
         report.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")

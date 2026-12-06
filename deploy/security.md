@@ -22,7 +22,9 @@ Treat the current build as a single-owner local demo. Use disposable files and f
 
 ## Run permissions
 
-Chat and `clock_utc` are available without a grant. The bearer token authenticates the owner. An optional `X-Burmalda-Tool-Access` header authorizes the named tools on one run, subject to server configuration. The HTTP body and run states stay compatible with v1. A grant applies to any matching calls within that run. It expires with the run and cannot be inherited by a follow-up.
+Chat and `clock_utc` are available without a grant. The bearer token authenticates the owner. An optional `X-Adlamrub-Tool-Access` header authorizes the named tools on one run, subject to server configuration. The HTTP body and run states stay compatible with v1. A grant applies to any matching calls within that run. It expires with the run and cannot be inherited by a follow-up.
+
+The agent masks configured secret values and recognizable credentials before sending text to LiteLLM for chat, compaction, vision prompts, and embeddings. Masks have no reverse mapping. This protection covers text and JSON tool results. Screenshot pixels, raw audio, and arbitrary unlabeled secrets are outside the detector's coverage. Chat transcripts and exact approvals remain in the server's private SQLite database. Paste device credentials in the local Devices editor.
 
 | Scope | What the model may do |
 | --- | --- |
@@ -69,8 +71,8 @@ Docker Scout no longer reports the four original findings. With findings that la
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo audit --file Cargo.lock
-cargo audit --no-fetch --file apps/burmalda-gui/src-tauri/Cargo.lock
-npm --prefix apps/burmalda-gui audit
+cargo audit --no-fetch --file apps/adlamrub-gui/src-tauri/Cargo.lock
+npm --prefix apps/adlamrub-gui audit
 python3 deploy/rehearse-demo.py
 ```
 

@@ -182,6 +182,38 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/QueueFull' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /v1/sessions/{session_id}/client-press-runs:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+    post:
+      operationId: createClientPressRun
+      description: Submit a desktop run for one locally enrolled CubeTouch. Send only the chat text and registration metadata.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [input, device]
+              properties:
+                input: { type: string, minLength: 1, maxLength: 12000 }
+                device: { $ref: '#/components/schemas/ClientCubeTouch' }
+      responses:
+        '202':
+          description: Accepted turn or current run for the same input, device, and idempotency key.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { description: Run queue full. }
   /v1/runs/{run_id}:
     parameters:
       - $ref: '#/components/parameters/RunId'
@@ -237,7 +269,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - in: header
-          name: X-Burmalda-Control-Token
+          name: X-Adlamrub-Control-Token
           required: true
           description: Client-generated per-run secret. Preserve it across retries and keep it in memory.
           schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
@@ -351,7 +383,7 @@ paths:
         '403': { $ref: '#/components/responses/ControlTokenRequired' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Approval expired, was voided, or needs the desktop app to perform a local file save.
+          description: Approval expired, was voided, or requires the desktop app to claim a local action.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -405,6 +437,60 @@ paths:
               schema: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/runs/{run_id}/approvals/{approval_id}/local-press/claim:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/ApprovalId'
+    post:
+      operationId: claimClientPress
+      description: Claim the exact action once after the owner reviews it and the app revalidates the local registration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientCubeTouch' }
+      responses:
+        '200':
+          description: One-time authorization to perform the reviewed press locally.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lease, expires_at_ms, device]
+                properties:
+                  lease: { type: string, format: uuid }
+                  expires_at_ms: { type: integer, format: int64 }
+                  device: { $ref: '#/components/schemas/ClientCubeTouch' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/runs/{run_id}/approvals/{approval_id}/local-press/result:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+      - $ref: '#/components/parameters/ApprovalId'
+    post:
+      operationId: reportClientPress
+      description: Report the local press outcome. The same report can be retried using the same lease.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lease, outcome]
+              properties:
+                lease: { type: string, format: uuid }
+                outcome: { type: string, enum: [acknowledged, unconfirmed] }
+      responses:
+        '200':
+          description: Accepted the outcome.
+          content:
+            application/json:
+              schema: { const: true }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     OwnerBearer:
@@ -419,7 +505,7 @@ components:
       schema: { type: string, format: uuid }
     ControlToken:
       in: header
-      name: X-Burmalda-Control-Token
+      name: X-Adlamrub-Control-Token
       description: Required for computer input review and decisions. Use the token supplied at submission.
       schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
     SessionId:
@@ -441,7 +527,7 @@ components:
       example: 95b56234-e54e-4336-bbc2-ee5dc6239cee
     ToolAccess:
       in: header
-      name: X-Burmalda-Tool-Access
+      name: X-Adlamrub-Tool-Access
       description: >-
         Explicit owner authorization for configured tools on this run only. Omit for chat and the UTC clock.
         Send a comma-separated list of distinct scopes or the single value ask. In ask mode the model
@@ -516,6 +602,14 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
   schemas:
+    ClientCubeTouch:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind]
+      properties:
+        id: { type: string, format: uuid, description: Opaque ID from the local vault. }
+        name: { type: string, minLength: 1, maxLength: 64 }
+        kind: { const: cubetouch }
     ClientFile:
       type: object
       additionalProperties: false
@@ -660,6 +754,11 @@ components:
               properties:
                 kind: { const: client_file_create }
                 file: { $ref: '#/components/schemas/ClientFile' }
+            - type: object
+              required: [kind, device]
+              properties:
+                kind: { const: client_cube_touch_press }
+                device: { $ref: '#/components/schemas/ClientCubeTouch' }
             - type: object
               required: [kind, workspace, cwd, command, network, timeout_seconds]
               properties:

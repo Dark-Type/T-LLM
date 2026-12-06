@@ -1,4 +1,4 @@
-name: burmalda
+name: adlamrub
 
 x-ollama-image: &ollama-image ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
 
@@ -7,7 +7,7 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile.caddy
-    image: burmalda-caddy:local
+    image: adlamrub-caddy:local
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -15,10 +15,10 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      BURMALDA_DOMAIN: ${BURMALDA_DOMAIN:?Set BURMALDA_DOMAIN in .env}
+      ADLAMRUB_DOMAIN: ${ADLAMRUB_DOMAIN:?Set ADLAMRUB_DOMAIN in .env}
     ports:
-      - "${BURMALDA_CADDY_BIND_IP:-127.0.0.1}:80:80"
-      - "${BURMALDA_CADDY_BIND_IP:-127.0.0.1}:443:443"
+      - "${ADLAMRUB_CADDY_BIND_IP:-127.0.0.1}:80:80"
+      - "${ADLAMRUB_CADDY_BIND_IP:-127.0.0.1}:443:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -36,22 +36,22 @@ services:
       - path: ./.env.gateway
         required: false
     environment:
-      BURMALDA_API_TOKEN: ${BURMALDA_API_TOKEN:?Set BURMALDA_API_TOKEN in .env}
-      BURMALDA_BIND: 0.0.0.0:8080
-      BURMALDA_DB: /var/lib/burmalda/agent.sqlite3
-      BURMALDA_COMPUTER_FIXTURE: ${BURMALDA_COMPUTER_FIXTURE:-false}
-      BURMALDA_GATEWAY_URL: http://litellm:4000/v1
-      BURMALDA_MODEL: burmalda-chat
-      BURMALDA_EMBEDDING_ALIAS: burmalda-embedding
-      BURMALDA_EMBEDDING_MODEL_ID: ${BURMALDA_OLLAMA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
-      BURMALDA_GATEWAY_TIMEOUT_SECONDS: ${BURMALDA_GATEWAY_TIMEOUT_SECONDS:-210}
-      BURMALDA_TOOL_TIMEOUT_SECONDS: ${BURMALDA_TOOL_TIMEOUT_SECONDS:-30}
-      BURMALDA_RUN_TIMEOUT_SECONDS: ${BURMALDA_RUN_TIMEOUT_SECONDS:-900}
-      BURMALDA_MAX_OUTPUT_TOKENS: ${BURMALDA_MAX_OUTPUT_TOKENS:-1024}
-      BURMALDA_PROMPT_BYTES: ${BURMALDA_PROMPT_BYTES:-8192}
-      BURMALDA_MCP_SERVERS: ${BURMALDA_MCP_SERVERS:-[]}
+      ADLAMRUB_API_TOKEN: ${ADLAMRUB_API_TOKEN:?Set ADLAMRUB_API_TOKEN in .env}
+      ADLAMRUB_BIND: 0.0.0.0:8080
+      ADLAMRUB_DB: /var/lib/adlamrub/agent.sqlite3
+      ADLAMRUB_COMPUTER_FIXTURE: ${ADLAMRUB_COMPUTER_FIXTURE:-false}
+      ADLAMRUB_GATEWAY_URL: http://litellm:4000/v1
+      ADLAMRUB_MODEL: adlamrub-chat
+      ADLAMRUB_EMBEDDING_ALIAS: adlamrub-embedding
+      ADLAMRUB_EMBEDDING_MODEL_ID: ${ADLAMRUB_OLLAMA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      ADLAMRUB_GATEWAY_TIMEOUT_SECONDS: ${ADLAMRUB_GATEWAY_TIMEOUT_SECONDS:-210}
+      ADLAMRUB_TOOL_TIMEOUT_SECONDS: ${ADLAMRUB_TOOL_TIMEOUT_SECONDS:-30}
+      ADLAMRUB_RUN_TIMEOUT_SECONDS: ${ADLAMRUB_RUN_TIMEOUT_SECONDS:-900}
+      ADLAMRUB_MAX_OUTPUT_TOKENS: ${ADLAMRUB_MAX_OUTPUT_TOKENS:-1024}
+      ADLAMRUB_PROMPT_BYTES: ${ADLAMRUB_PROMPT_BYTES:-8192}
+      ADLAMRUB_MCP_SERVERS: ${ADLAMRUB_MCP_SERVERS:-[]}
     volumes:
-      - agent_data:/var/lib/burmalda
+      - agent_data:/var/lib/adlamrub
     networks: [client_api, model_api]
     depends_on:
       litellm:
@@ -74,9 +74,9 @@ services:
       DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/litellm
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY in .env}
-      BURMALDA_OLLAMA_URL: http://ollama:11434
-      BURMALDA_LITELLM_MODEL: ollama_chat/${BURMALDA_OLLAMA_MODEL:-qwen3:4b-instruct}
-      BURMALDA_LITELLM_EMBEDDING_MODEL: ollama/${BURMALDA_OLLAMA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      ADLAMRUB_OLLAMA_URL: http://ollama:11434
+      ADLAMRUB_LITELLM_MODEL: ollama_chat/${ADLAMRUB_OLLAMA_MODEL:-qwen3:4b-instruct}
+      ADLAMRUB_LITELLM_EMBEDDING_MODEL: ollama/${ADLAMRUB_OLLAMA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
       LITELLM_LOCAL_MODEL_COST_MAP: "true"
     volumes:
       - ./deploy/litellm.yaml:/etc/litellm/config.yaml:ro
@@ -101,7 +101,7 @@ services:
     image: *ollama-image
     restart: unless-stopped
     environment:
-      OLLAMA_CONTEXT_LENGTH: ${BURMALDA_OLLAMA_CONTEXT_LENGTH:-4096}
+      OLLAMA_CONTEXT_LENGTH: ${ADLAMRUB_OLLAMA_CONTEXT_LENGTH:-4096}
       OLLAMA_NUM_PARALLEL: "1"
       OLLAMA_MAX_LOADED_MODELS: "1"
       OLLAMA_NO_CLOUD: "1"
@@ -126,8 +126,8 @@ services:
         if [ -n "$${OLLAMA_VISION_MODEL:-}" ]; then ensure_model "$$OLLAMA_VISION_MODEL"; fi
     environment:
       OLLAMA_HOST: http://ollama:11434
-      OLLAMA_MODEL: ${BURMALDA_OLLAMA_MODEL:-qwen3:4b-instruct}
-      OLLAMA_EMBEDDING_MODEL: ${BURMALDA_OLLAMA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      OLLAMA_MODEL: ${ADLAMRUB_OLLAMA_MODEL:-qwen3:4b-instruct}
+      OLLAMA_EMBEDDING_MODEL: ${ADLAMRUB_OLLAMA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
       OLLAMA_PULL_CHAT: "true"
     networks: [ollama_api]
     depends_on:

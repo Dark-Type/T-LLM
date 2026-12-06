@@ -8,33 +8,33 @@ usage() {
 }
 
 destination=.env.gateway
-key_alias=burmalda-agent
+key_alias=adlamrub-agent
 key_mode=text
 case "${1:-}" in
     --openai)
         [ "$#" -eq 2 ] || usage
         shift
         destination=.env.gateway.openai
-        key_alias=burmalda-agent-openai
+        key_alias=adlamrub-agent-openai
         ;;
     --vps)
         [ "$#" -eq 2 ] || usage
         shift
         destination=.env.gateway.vps
-        key_alias=burmalda-agent-vps
+        key_alias=adlamrub-agent-vps
         key_mode=vps
         ;;
     --vision)
         shift
         destination=.env.gateway.vision
-        key_alias=burmalda-agent-vision
+        key_alias=adlamrub-agent-vision
         key_mode=vision
         ;;
     --voice)
         [ "$#" -eq 1 ] || usage
         shift
         destination=.env.gateway.voice
-        key_alias=burmalda-agent-voice
+        key_alias=adlamrub-agent-voice
         key_mode=voice
         ;;
 esac
@@ -56,14 +56,14 @@ import sys
 import urllib.error
 import urllib.request
 
-models = ["burmalda-chat", "burmalda-embedding"]
+models = ["adlamrub-chat", "adlamrub-embedding"]
 if sys.argv[2] == "vision":
-    models.append("burmalda-vision")
+    models.append("adlamrub-vision")
 if sys.argv[2] == "voice":
-    models.append("burmalda-transcribe")
+    models.append("adlamrub-transcribe")
 existing = sys.stdin.read().strip()
 if existing:
-    match = re.fullmatch(r"BURMALDA_GATEWAY_KEY=(sk-[A-Za-z0-9_-]+)", existing)
+    match = re.fullmatch(r"ADLAMRUB_GATEWAY_KEY=(sk-[A-Za-z0-9_-]+)", existing)
     if not match:
         sys.exit("The existing gateway key file has an unexpected format.")
     endpoint = "/key/update"
@@ -101,7 +101,7 @@ except (ValueError, urllib.error.URLError):
 if not existing:
     if not isinstance(key, str) or not re.fullmatch(r"sk-[A-Za-z0-9_-]+", key):
         sys.exit("LiteLLM did not return a usable virtual key.")
-    print("BURMALDA_GATEWAY_KEY=" + key)
+    print("ADLAMRUB_GATEWAY_KEY=" + key)
 PY
 )
 

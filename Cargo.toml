@@ -1,12 +1,12 @@
 [workspace]
 members = [
-  "crates/burmalda-agent",
-  "crates/burmalda-channels",
-  "crates/burmalda-client",
-  "crates/burmalda-contracts",
-  "crates/burmalda-sandbox",
+  "crates/adlamrub-agent",
+  "crates/adlamrub-channels",
+  "crates/adlamrub-client",
+  "crates/adlamrub-contracts",
+  "crates/adlamrub-sandbox",
 ]
-exclude = ["apps/burmalda-gui/src-tauri"]
+exclude = ["apps/adlamrub-gui/src-tauri"]
 resolver = "3"
 
 [workspace.package]

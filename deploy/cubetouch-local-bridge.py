@@ -101,7 +101,7 @@ def main():
     parser.add_argument("--entity", default="button.fingerbot")
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
-    token = os.environ.get("BURMALDA_CUBETOUCH_BRIDGE_TOKEN", "")
+    token = os.environ.get("ADLAMRUB_CUBETOUCH_BRIDGE_TOKEN", "")
     if not re.fullmatch(r"[!-~]{32,256}", token) or not re.fullmatch(r"button\.[a-z0-9_]{1,100}", args.entity):
         parser.error("Supply a private bridge token of at least 32 characters and one button entity.")
     runner = args.runner.resolve(strict=True)

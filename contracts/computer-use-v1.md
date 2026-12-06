@@ -1,13 +1,13 @@
 # Computer-use contract v1
 
-This contract is additive to the owner API. The first adapter simulates a practice form in memory. It is opt-in with `BURMALDA_COMPUTER_FIXTURE=true` and is labeled **simulated** in the target picker and approval preview.
+This contract is additive to the owner API. The first adapter simulates a practice form in memory. It is opt-in with `ADLAMRUB_COMPUTER_FIXTURE=true` and is labeled **simulated** in the target picker and approval preview.
 
 ## Owner API
 
 | Operation | Contract |
 | --- | --- |
 | Select a target | `GET /v1/control/targets` returns available device and window pairs. Treat their IDs as opaque. An empty list means no target can be selected. |
-| Start a run | `POST /v1/sessions/{session_id}/computer-runs` accepts `input`, `channel`, and `selection: {device_id, target_id}`. Send an `Idempotency-Key` and an independent, random 32-byte hex secret in `X-Burmalda-Control-Token`. The response contains the existing `Run` snapshot and a control session with `id`, `run_id`, `target`, `expires_at`, and `status`. |
+| Start a run | `POST /v1/sessions/{session_id}/computer-runs` accepts `input`, `channel`, and `selection: {device_id, target_id}`. Send an `Idempotency-Key` and an independent, random 32-byte hex secret in `X-Adlamrub-Control-Token`. The response contains the existing `Run` snapshot and a control session with `id`, `run_id`, `target`, `expires_at`, and `status`. |
 | Review and decide | Use the existing `GET /v1/runs/{run_id}/approvals` and `POST /v1/runs/{run_id}/approvals/{approval_id}` with the same control token. The GUI displays the selected device, window, control, and exact click or replacement text. The decision body contains only `decision`. A computer-use run exposes its current review while the session is active. |
 | Check or stop | `GET /v1/runs/{run_id}/control` returns control session metadata. `POST /v1/runs/{run_id}/control/stop` revokes control and requests run cancellation. Either operation uses the owner bearer token. |
 
@@ -51,4 +51,4 @@ The local desktop backend speaks the unchanged v1 protocol through a process-pip
 
 ## Optional visual observations
 
-The owner API and native tool schemas are unchanged. An opted-in desktop companion can return a private `screenshot_png` field alongside the matching accessibility observation. The backend accepts one base64 PNG up to 192 KiB encoded and 640 pixels per side. It sends the PNG as a separate image content part on the next completion through the local `burmalda-vision` alias. The tool result still contains only the accessibility observation. The backend discards the image after that request or when the observation is cleared. Unsupported adapters and invalid images keep the text route. [Local vision and benchmark](../deploy/clients.md#enable-local-visual-reasoning)
+The owner API and native tool schemas are unchanged. An opted-in desktop companion can return a private `screenshot_png` field alongside the matching accessibility observation. The backend accepts one base64 PNG up to 192 KiB encoded and 640 pixels per side. It sends the PNG as a separate image content part on the next completion through the local `adlamrub-vision` alias. The tool result still contains only the accessibility observation. The backend discards the image after that request or when the observation is cleared. Unsupported adapters and invalid images keep the text route. [Local vision and benchmark](../deploy/clients.md#enable-local-visual-reasoning)

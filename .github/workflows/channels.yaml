@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.98.0 --profile minimal
-      - run: cargo +1.98.0 build --locked -p burmalda-agent -p burmalda-channels
+      - run: cargo +1.98.0 build --locked -p adlamrub-agent -p adlamrub-channels
       - run: python3 tests/channels_smoke.py
 
   desktop:
@@ -70,27 +70,27 @@ jobs:
           }
       - run: rustup toolchain install 1.98.0 --profile minimal
       - run: rustup default 1.98.0
-      - run: cargo build --locked -p burmalda-agent -p burmalda-channels
+      - run: cargo build --locked -p adlamrub-agent -p adlamrub-channels
       - run: python tests/voice_iot_smoke.py
       - run: npm ci
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
       - name: Build the GUI smoke binary
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
         run: npm run tauri -- build --debug --no-bundle --features smoke-test
       - name: Exercise the platform webview
         run: |
-          gui=apps/burmalda-gui/src-tauri/target/debug/burmalda-gui
+          gui=apps/adlamrub-gui/src-tauri/target/debug/adlamrub-gui
           case "$RUNNER_OS" in
             Linux) dbus-run-session -- xvfb-run -a python tests/channels_smoke.py --gui "$gui" ;;
             Windows) python tests/channels_smoke.py --gui "$gui.exe" ;;
             macOS) python tests/channels_smoke.py --gui "$gui" ;;
           esac
       - name: Package the application
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
         run: npm run tauri -- build --bundles "${{ matrix.bundles }}"
       - name: Preserve macOS bundle permissions in the artifact
         if: runner.os == 'macOS'
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
         run: |
           codesign --force --deep --sign - src-tauri/target/release/bundle/macos/Adlamrub.app
           codesign --verify --deep src-tauri/target/release/bundle/macos/Adlamrub.app
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: adlamrub-${{ matrix.os }}
-          path: apps/burmalda-gui/${{ matrix.artifact }}
+          path: apps/adlamrub-gui/${{ matrix.artifact }}
           if-no-files-found: error
 
   android:
@@ -123,13 +123,13 @@ jobs:
           rustup target add aarch64-linux-android x86_64-linux-android
           sdkmanager "platforms;android-37.0" "build-tools;36.1.0" "ndk;30.0.16248370"
           printf 'NDK_HOME=%s/ndk/30.0.16248370\n' "$ANDROID_HOME" >> "$GITHUB_ENV"
-      - run: cargo build --locked -p burmalda-agent -p burmalda-channels
+      - run: cargo build --locked -p adlamrub-agent -p adlamrub-channels
       - run: npm ci
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
       - run: npm run tauri -- android init --ci --skip-targets-install
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
       - name: Build the emulator APK
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
         run: |
           npm run tauri -- icon src-tauri/icons/source.png --output "$RUNNER_TEMP/adlamrub-icons"
           cp -R "$RUNNER_TEMP/adlamrub-icons/android/." src-tauri/gen/android/app/src/main/res/
@@ -147,9 +147,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: python3 tests/channels_smoke.py --apk "$(find apps/burmalda-gui/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print -quit)"
+          script: python3 tests/channels_smoke.py --apk "$(find apps/adlamrub-gui/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print -quit)"
       - name: Package the ARM64 sideload APK
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
         run: |
           mv src-tauri/gen/android "$RUNNER_TEMP/adlamrub-smoke-android"
           npm run tauri -- android init --ci --skip-targets-install
@@ -160,5 +160,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: adlamrub-android
-          path: apps/burmalda-gui/artifacts/
+          path: apps/adlamrub-gui/artifacts/
           if-no-files-found: error

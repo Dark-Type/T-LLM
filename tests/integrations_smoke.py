@@ -225,7 +225,7 @@ def api(url, path, data=None, access=None):
     if data is not None:
         headers.update({"Content-Type": "application/json", "Idempotency-Key": str(uuid4())})
     if access:
-        headers["X-Burmalda-Tool-Access"] = access
+        headers["X-Adlamrub-Tool-Access"] = access
     payload = json.dumps(data).encode() if data is not None else None
     with urlopen(Request(url + path, data=payload, headers=headers), timeout=3) as reply:
         return json.load(reply)
@@ -279,32 +279,32 @@ def smoke(binary, directory, server, fixture):
     database = directory / "agent.sqlite3"
     env = {
         **os.environ,
-        "BURMALDA_API_TOKEN": TOKEN,
-        "BURMALDA_BIND": f"127.0.0.1:{port}",
-        "BURMALDA_DB": str(database),
-        "BURMALDA_GATEWAY_URL": provider_url + "/v1",
-        "BURMALDA_MODEL": "integration-fixture",
-        "BURMALDA_GATEWAY_KEY": "fixture",
-        "BURMALDA_PROMPT_BYTES": os.environ.get("BURMALDA_PROMPT_BYTES", "8192"),
-        "BURMALDA_EMBEDDING_ALIAS": "",
-        "BURMALDA_MCP_SERVERS": "[]",
-        "BURMALDA_SANDBOX_MCP_URL": "",
-        "BURMALDA_SEARXNG_URL": provider_url,
-        "BURMALDA_GITHUB_ENABLED": "true",
-        "BURMALDA_GITHUB_API_URL": provider_url,
-        "BURMALDA_GITHUB_TOKEN": "fixture-github",
-        "BURMALDA_GOOGLE_CLIENT_ID": "fixture-client",
-        "BURMALDA_GOOGLE_CLIENT_SECRET": "fixture-secret",
-        "BURMALDA_GOOGLE_REFRESH_TOKEN": "fixture-refresh",
-        "BURMALDA_GOOGLE_CALENDAR_ID": "primary",
-        "BURMALDA_GOOGLE_TOKEN_URL": provider_url + "/oauth/token",
-        "BURMALDA_GOOGLE_CALENDAR_API_URL": provider_url + "/google",
-        "BURMALDA_ICAL_FEED_URL": provider_url + "/schedule.ics",
-        "BURMALDA_ICAL_TIME_ZONE": "UTC",
-        "BURMALDA_REMINDERS_ENABLED": "true",
-        "BURMALDA_TELEGRAM_API_ORIGIN": provider_url,
-        "BURMALDA_TELEGRAM_BOT_TOKEN": "1234:fixture-token",
-        "BURMALDA_TELEGRAM_OWNER_ID": "501",
+        "ADLAMRUB_API_TOKEN": TOKEN,
+        "ADLAMRUB_BIND": f"127.0.0.1:{port}",
+        "ADLAMRUB_DB": str(database),
+        "ADLAMRUB_GATEWAY_URL": provider_url + "/v1",
+        "ADLAMRUB_MODEL": "integration-fixture",
+        "ADLAMRUB_GATEWAY_KEY": "fixture",
+        "ADLAMRUB_PROMPT_BYTES": os.environ.get("ADLAMRUB_PROMPT_BYTES", "8192"),
+        "ADLAMRUB_EMBEDDING_ALIAS": "",
+        "ADLAMRUB_MCP_SERVERS": "[]",
+        "ADLAMRUB_SANDBOX_MCP_URL": "",
+        "ADLAMRUB_SEARXNG_URL": provider_url,
+        "ADLAMRUB_GITHUB_ENABLED": "true",
+        "ADLAMRUB_GITHUB_API_URL": provider_url,
+        "ADLAMRUB_GITHUB_TOKEN": "fixture-github",
+        "ADLAMRUB_GOOGLE_CLIENT_ID": "fixture-client",
+        "ADLAMRUB_GOOGLE_CLIENT_SECRET": "fixture-secret",
+        "ADLAMRUB_GOOGLE_REFRESH_TOKEN": "fixture-refresh",
+        "ADLAMRUB_GOOGLE_CALENDAR_ID": "primary",
+        "ADLAMRUB_GOOGLE_TOKEN_URL": provider_url + "/oauth/token",
+        "ADLAMRUB_GOOGLE_CALENDAR_API_URL": provider_url + "/google",
+        "ADLAMRUB_ICAL_FEED_URL": provider_url + "/schedule.ics",
+        "ADLAMRUB_ICAL_TIME_ZONE": "UTC",
+        "ADLAMRUB_REMINDERS_ENABLED": "true",
+        "ADLAMRUB_TELEGRAM_API_ORIGIN": provider_url,
+        "ADLAMRUB_TELEGRAM_BOT_TOKEN": "1234:fixture-token",
+        "ADLAMRUB_TELEGRAM_OWNER_ID": "501",
     }
 
     def launch(log):
@@ -369,7 +369,7 @@ def smoke(binary, directory, server, fixture):
             reminder = answer.removeprefix("Scheduled ").removesuffix(".")
             stop(process)
             assert datetime.now(timezone.utc) < fixture.due
-            env["BURMALDA_TELEGRAM_OWNER_ID"] = "502"
+            env["ADLAMRUB_TELEGRAM_OWNER_ID"] = "502"
             process = launch(log)
             wait_for(ready, "backend restart with a different recipient")
 
@@ -391,10 +391,10 @@ def smoke(binary, directory, server, fixture):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--agent", type=Path, default=Path("target/debug/burmalda-agent"))
+    parser.add_argument("--agent", type=Path, default=Path("target/debug/adlamrub-agent"))
     args = parser.parse_args()
     fixture = Fixture()
-    with tempfile.TemporaryDirectory(prefix="burmalda-integrations-") as temp:
+    with tempfile.TemporaryDirectory(prefix="adlamrub-integrations-") as temp:
         root = Path(temp)
         server = ThreadingHTTPServer(("127.0.0.1", 0), ProviderHandler)
         server.fixture = fixture

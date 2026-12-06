@@ -1,0 +1,12 @@
+[package]
+name = "tauri-plugin-adlamrub-device"
+version = "0.1.0"
+edition = "2024"
+links = "tauri-plugin-adlamrub-device"
+
+[dependencies]
+serde = "1"
+tauri = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

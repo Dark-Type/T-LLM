@@ -1,10 +1,10 @@
 model_list:
-  - model_name: burmalda-local-chat
+  - model_name: adlamrub-local-chat
     litellm_params:
-      model: os.environ/BURMALDA_OLLAMA_CHAT_MODEL
+      model: os.environ/ADLAMRUB_OLLAMA_CHAT_MODEL
       api_base: http://127.0.0.1:11434
       temperature: 0
-  - model_name: burmalda-local-embedding
+  - model_name: adlamrub-local-embedding
     litellm_params:
       model: ollama/all-minilm
       api_base: http://127.0.0.1:11434
@@ -12,3 +12,4 @@ model_list:
 litellm_settings:
   request_timeout: 50
   turn_off_message_logging: true
+  redact_messages_in_exceptions: true

@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="com.adlamrub.androidfixture.OPEN_FIXTURE"
+        android:protectionLevel="signature" />
+    <application android:label="Adlamrub Practice Form" android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".PracticeActivity" android:exported="true"
+            android:permission="com.adlamrub.androidfixture.OPEN_FIXTURE" />
+    </application>
+</manifest>

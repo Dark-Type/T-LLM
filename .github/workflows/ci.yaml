@@ -17,9 +17,9 @@ jobs:
       - run: rustup toolchain install 1.98.0 --profile minimal
       - run: cargo +1.98.0 install --locked cargo-audit --version 0.23.0
       - run: cargo audit --file Cargo.lock
-      - run: cargo audit --no-fetch --file apps/burmalda-gui/src-tauri/Cargo.lock
+      - run: cargo audit --no-fetch --file apps/adlamrub-gui/src-tauri/Cargo.lock
       - run: npm audit
-        working-directory: apps/burmalda-gui
+        working-directory: apps/adlamrub-gui
 
   rust:
     runs-on: ubuntu-latest
@@ -36,16 +36,16 @@ jobs:
     env:
       COMPOSE_FILE: compose.yaml:tests/compose.fixture.yaml:compose.observability.yaml
       COMPOSE_PARALLEL_LIMIT: "1"
-      BURMALDA_JAEGER_PORT: "0"
-      BURMALDA_LITELLM_UI_PORT: "0"
+      ADLAMRUB_JAEGER_PORT: "0"
+      ADLAMRUB_LITELLM_UI_PORT: "0"
     steps:
       - uses: actions/checkout@v4
       - name: Start the free profile with the Ollama fixture
         run: |
           unset OPENAI_API_KEY
           cat > .env <<'ENV'
-          BURMALDA_DOMAIN=localhost
-          BURMALDA_API_TOKEN=ci-owner-token-at-least-32-characters
+          ADLAMRUB_DOMAIN=localhost
+          ADLAMRUB_API_TOKEN=ci-owner-token-at-least-32-characters
           LITELLM_MASTER_KEY=sk-ci-master-key
           LITELLM_SALT_KEY=sk-ci-salt-key
           POSTGRES_PASSWORD=ci-test-password
@@ -61,7 +61,7 @@ jobs:
           key = sys.stdin.read().strip().split("=", 1)[1]
           request = urllib.request.Request(
               "http://127.0.0.1:4000/v1/embeddings",
-              data=json.dumps({"model": "burmalda-embedding", "input": ["recall query", "stored fact"]}).encode(),
+              data=json.dumps({"model": "adlamrub-embedding", "input": ["recall query", "stored fact"]}).encode(),
               headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
           )
           with urllib.request.urlopen(request, timeout=20) as response:
@@ -80,9 +80,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.98.0 --profile minimal
-      - run: cargo +1.98.0 build --locked -p burmalda-agent
-      - run: docker build -f deploy/Dockerfile.sandbox -t burmalda-sandbox:local .
+      - run: cargo +1.98.0 build --locked -p adlamrub-agent
+      - run: docker build -f deploy/Dockerfile.sandbox -t adlamrub-sandbox:local .
+      - run: docker pull rust:1.98.0-bookworm
       - run: python3 tests/sandbox_smoke.py
+        env:
+          SANDBOX_TEST_RUST_IMAGE: rust:1.98.0-bookworm
 
   integrations-smoke:
     runs-on: ubuntu-latest
@@ -90,5 +93,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.98.0 --profile minimal
-      - run: cargo +1.98.0 build --locked -p burmalda-agent
+      - run: cargo +1.98.0 build --locked -p adlamrub-agent
       - run: python3 tests/integrations_smoke.py

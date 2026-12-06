@@ -6,14 +6,14 @@ services:
     restart: unless-stopped
     stop_signal: SIGINT
     environment:
-      BURMALDA_API_TOKEN: ${BURMALDA_API_TOKEN:?Set BURMALDA_API_TOKEN in .env}
-      BURMALDA_URL: http://agent:8080
-      BURMALDA_ALLOW_PRIVATE_HTTP: "true"
-      BURMALDA_TELEGRAM_BOT_TOKEN: ${BURMALDA_TELEGRAM_BOT_TOKEN:?Set the Telegram bot token}
-      BURMALDA_TELEGRAM_OWNER_ID: ${BURMALDA_TELEGRAM_OWNER_ID:?Set your Telegram user ID}
-      BURMALDA_TELEGRAM_STATE: /var/lib/burmalda/telegram.json
+      ADLAMRUB_API_TOKEN: ${ADLAMRUB_API_TOKEN:?Set ADLAMRUB_API_TOKEN in .env}
+      ADLAMRUB_URL: http://agent:8080
+      ADLAMRUB_ALLOW_PRIVATE_HTTP: "true"
+      ADLAMRUB_TELEGRAM_BOT_TOKEN: ${ADLAMRUB_TELEGRAM_BOT_TOKEN:?Set the Telegram bot token}
+      ADLAMRUB_TELEGRAM_OWNER_ID: ${ADLAMRUB_TELEGRAM_OWNER_ID:?Set your Telegram user ID}
+      ADLAMRUB_TELEGRAM_STATE: /var/lib/adlamrub/telegram.json
     volumes:
-      - telegram_data:/var/lib/burmalda
+      - telegram_data:/var/lib/adlamrub
     networks: [client_api, telegram_egress]
     depends_on:
       agent:

@@ -1,8 +1,8 @@
 services:
   agent:
     environment:
-      BURMALDA_SANDBOX_MCP_URL: http://sandbox:8090/mcp
-      BURMALDA_SANDBOX_TOKEN: ${BURMALDA_SANDBOX_TOKEN:?Set the sandbox token in .env}
+      ADLAMRUB_SANDBOX_MCP_URL: http://sandbox:8090/mcp
+      ADLAMRUB_SANDBOX_TOKEN: ${ADLAMRUB_SANDBOX_TOKEN:?Set the sandbox token in .env}
     networks: [workspace_api]
     depends_on:
       sandbox:
@@ -12,24 +12,25 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile.sandbox
-    image: burmalda-sandbox:local
+    image: adlamrub-sandbox:local
     restart: unless-stopped
     environment:
-      BURMALDA_SANDBOX_TOKEN: ${BURMALDA_SANDBOX_TOKEN:?Set the sandbox token in .env}
-      BURMALDA_SANDBOX_WORKSPACE: ${BURMALDA_SANDBOX_WORKSPACE:?Set an absolute Docker-host workspace path}
-      BURMALDA_SANDBOX_UID: ${BURMALDA_SANDBOX_UID:?Set the non-root workspace UID}
-      BURMALDA_SANDBOX_GID: ${BURMALDA_SANDBOX_GID:?Set the non-root workspace GID}
-      BURMALDA_SANDBOX_NETWORK: ${BURMALDA_SANDBOX_NETWORK:-none}
-      BURMALDA_SANDBOX_IMAGE: burmalda-sandbox:local
+      ADLAMRUB_SANDBOX_TOKEN: ${ADLAMRUB_SANDBOX_TOKEN:?Set the sandbox token in .env}
+      ADLAMRUB_SANDBOX_WORKSPACE: ${ADLAMRUB_SANDBOX_WORKSPACE:?Set an absolute Docker-host workspace path}
+      ADLAMRUB_SANDBOX_UID: ${ADLAMRUB_SANDBOX_UID:?Set the non-root workspace UID}
+      ADLAMRUB_SANDBOX_GID: ${ADLAMRUB_SANDBOX_GID:?Set the non-root workspace GID}
+      ADLAMRUB_SANDBOX_NETWORK: ${ADLAMRUB_SANDBOX_NETWORK:-none}
+      ADLAMRUB_SANDBOX_IMAGE: adlamrub-sandbox:local
+      ADLAMRUB_SANDBOX_RUST_IMAGE: ${ADLAMRUB_SANDBOX_RUST_IMAGE:-}
     volumes:
-      - ${BURMALDA_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - ${ADLAMRUB_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
     networks: [workspace_api]
     read_only: true
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "/usr/local/bin/burmalda-sandbox", "probe"]
+      test: ["CMD", "/usr/local/bin/adlamrub-sandbox", "probe"]
       interval: 3s
       timeout: 2s
       retries: 10
