@@ -39,17 +39,22 @@ async fn execute(
     if check_cancel().await? {
         return Err(problem("cancelled", "The run was cancelled."));
     }
-    let history = store.history(run).await.map_err(store_failure)?;
     let tools = connector.open(invocation).await?;
-    let result = agent
-        .run(
-            invocation,
-            history,
-            run.input.clone(),
-            tools.as_ref(),
-            check_cancel,
-        )
-        .await;
+    let result = async {
+        let context = agent
+            .prepare_history(store, run, invocation, tools.as_ref(), check_cancel)
+            .await?;
+        agent
+            .run_with_context(
+                invocation,
+                context,
+                run.input.clone(),
+                tools.as_ref(),
+                check_cancel,
+            )
+            .await
+    }
+    .await;
     tools.close().await;
     result
 }

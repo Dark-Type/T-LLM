@@ -1,4 +1,4 @@
-use std::{env, error::Error, sync::Arc};
+use std::{env, error::Error, path::Path, sync::Arc};
 
 use burmalda_agent::{
     agent::{Agent, ContextLimits},
@@ -30,15 +30,37 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let mut limits = ContextLimits::default();
     limits.prompt_bytes = positive("BURMALDA_PROMPT_BYTES", limits.prompt_bytes)?;
     let connectors = env_or("BURMALDA_MCP_SERVERS", "[]")?;
-    let connector = McpConnector::new(
+    let mut connector = McpConnector::new(
         serde_json::from_str(&connectors)
             .map_err(|_| "BURMALDA_MCP_SERVERS must be an array of MCP server settings")?,
     )
     .map_err(|error| error.to_string())?;
+    if let Some(root) = env::var_os("BURMALDA_WORKSPACE_ROOT").filter(|root| !root.is_empty()) {
+        connector = connector.with_workspace(Path::new(&root))?;
+    }
+    let shell_image = env_or("BURMALDA_LINUX_SHELL_IMAGE", "")?;
+    if !shell_image.is_empty() {
+        connector = connector.with_linux_shell(&shell_image).await?;
+    }
+    let windows_image = env_or("BURMALDA_WINDOWS_SHELL_IMAGE", "")?;
+    if !windows_image.is_empty() {
+        let endpoint = env_or("BURMALDA_WINDOWS_DOCKER_ENDPOINT", "")?;
+        connector = connector
+            .with_windows_shell(
+                &windows_image,
+                (!endpoint.is_empty()).then_some(endpoint.as_str()),
+            )
+            .await?;
+    }
     let listener = TcpListener::bind(env_or("BURMALDA_BIND", "127.0.0.1:8080")?).await?;
     let store = Store::open(env_or("BURMALDA_DB", "burmalda.sqlite3")?)?;
     let wake = Arc::new(Notify::new());
-    let agent = Agent::new(Arc::new(gateway), limits);
+    let gateway = Arc::new(gateway);
+    let mut agent = Agent::new(gateway.clone(), limits);
+    let embedding_model = env_or("BURMALDA_EMBEDDING_MODEL", "")?;
+    if !embedding_model.trim().is_empty() {
+        agent = agent.with_vector_memory(gateway, embedding_model);
+    }
     tracing::info!(address = %listener.local_addr()?, "бурмалда API listening");
     let server = axum::serve(listener, http::router(store.clone(), token, wake.clone()))
         .with_graceful_shutdown(async {

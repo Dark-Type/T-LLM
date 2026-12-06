@@ -18,6 +18,18 @@ const RUN_FIELDS: &str =
 #[derive(Clone)]
 pub struct Store(Arc<Mutex<Connection>>);
 
+pub(crate) struct HistoryTurn {
+    pub seq: i64,
+    pub input: String,
+    pub output: String,
+}
+
+#[derive(Default)]
+pub(crate) struct SessionSummary {
+    pub through: i64,
+    pub text: String,
+}
+
 pub enum Submission<T> {
     Accepted(T),
     Conflict,
@@ -44,7 +56,17 @@ impl Store {
                 UNIQUE (session_id, request_key)
              );
              CREATE INDEX IF NOT EXISTS runs_status ON runs(status);
-             CREATE INDEX IF NOT EXISTS runs_session ON runs(session_id);",
+             CREATE INDEX IF NOT EXISTS runs_session ON runs(session_id);
+             CREATE TABLE IF NOT EXISTS session_summaries (
+                session_id BLOB PRIMARY KEY NOT NULL REFERENCES sessions(id),
+                through_seq INTEGER NOT NULL REFERENCES runs(seq), text TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS memory_vectors (
+                session_id BLOB NOT NULL REFERENCES sessions(id), model TEXT NOT NULL,
+                run_seq INTEGER NOT NULL REFERENCES runs(seq), part INTEGER NOT NULL,
+                text TEXT NOT NULL, vector BLOB NOT NULL,
+                PRIMARY KEY (session_id, model, run_seq, part)
+             );",
         )?;
         db.execute(
             "UPDATE runs SET status = 'failed', error_code = 'interrupted',
@@ -232,6 +254,196 @@ impl Store {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             turns.reverse();
             Ok(turns)
+        })
+        .await
+    }
+
+    pub(crate) async fn summary(&self, run: &Run) -> StoreResult<SessionSummary> {
+        let (session_id, run_id) = (run.session_id, run.id);
+        self.query(move |db| {
+            Ok(db
+                .query_row(
+                    "SELECT through_seq, text FROM session_summaries WHERE session_id = ?1
+                 AND through_seq < (SELECT seq FROM runs WHERE id = ?2)",
+                    params![session_id, run_id],
+                    |row| {
+                        Ok(SessionSummary {
+                            through: row.get(0)?,
+                            text: row.get(1)?,
+                        })
+                    },
+                )
+                .optional()?
+                .unwrap_or_default())
+        })
+        .await
+    }
+
+    pub(crate) async fn uncompacted_history(
+        &self,
+        run: &Run,
+        through: i64,
+        latest: bool,
+    ) -> StoreResult<Vec<HistoryTurn>> {
+        let (session_id, run_id) = (run.session_id, run.id);
+        self.query(move |db| {
+            let order = if latest {
+                "DESC LIMIT 50"
+            } else {
+                "ASC LIMIT 51"
+            };
+            let mut statement = db.prepare(&format!(
+                "SELECT seq, input, output FROM runs WHERE session_id = ?1 AND status = 'succeeded'
+                 AND seq > ?2 AND seq < (SELECT seq FROM runs WHERE id = ?3) ORDER BY seq {order}"
+            ))?;
+            let mut turns = statement
+                .query_map(params![session_id, through, run_id], |row| {
+                    Ok(HistoryTurn {
+                        seq: row.get(0)?,
+                        input: row.get(1)?,
+                        output: row.get(2)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            if latest {
+                turns.reverse();
+            }
+            Ok(turns)
+        })
+        .await
+    }
+
+    pub(crate) async fn save_summary(
+        &self,
+        run: &Run,
+        previous: i64,
+        summary: &SessionSummary,
+    ) -> StoreResult<bool> {
+        let (session_id, run_id) = (run.session_id, run.id);
+        let (through, text) = (summary.through, summary.text.clone());
+        self.query(move |db| {
+            Ok(db.execute(
+                "INSERT INTO session_summaries (session_id, through_seq, text)
+                 SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM runs WHERE id = ?5 AND status = 'running')
+                   AND COALESCE((SELECT through_seq FROM session_summaries WHERE session_id = ?1), 0) = ?4
+                 ON CONFLICT (session_id) DO UPDATE SET through_seq = excluded.through_seq, text = excluded.text
+                 WHERE session_summaries.through_seq < excluded.through_seq",
+                params![session_id, through, text, previous, run_id],
+            )? == 1)
+        }).await
+    }
+
+    pub(crate) async fn next_memory_turn(
+        &self,
+        session_id: Uuid,
+        model: &str,
+        through: i64,
+    ) -> StoreResult<Option<HistoryTurn>> {
+        let model = model.to_owned();
+        self.query(move |db| {
+            db.query_row(
+                "SELECT seq, input, output FROM runs
+             WHERE session_id = ?1 AND status = 'succeeded' AND seq <= ?3
+               AND NOT EXISTS (SELECT 1 FROM memory_vectors
+                               WHERE session_id = ?1 AND model = ?2 AND run_seq = runs.seq)
+             ORDER BY seq LIMIT 1",
+                params![session_id, model, through],
+                |row| {
+                    Ok(HistoryTurn {
+                        seq: row.get(0)?,
+                        input: row.get(1)?,
+                        output: row.get(2)?,
+                    })
+                },
+            )
+            .optional()
+        })
+        .await
+    }
+
+    pub(crate) async fn save_memory_turn(
+        &self,
+        session_id: Uuid,
+        model: &str,
+        seq: i64,
+        parts: Vec<(String, Vec<f32>)>,
+    ) -> StoreResult<()> {
+        let model = model.to_owned();
+        self.query(move |db| {
+            let tx = db.transaction()?;
+            {
+                let mut statement = tx.prepare(
+                    "INSERT INTO memory_vectors (session_id, model, run_seq, part, text, vector)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING",
+                )?;
+                for (part, (text, vector)) in parts.into_iter().enumerate() {
+                    let vector: Vec<u8> = vector.into_iter().flat_map(f32::to_le_bytes).collect();
+                    statement.execute(params![
+                        session_id,
+                        model,
+                        seq,
+                        part as i64,
+                        text,
+                        vector
+                    ])?;
+                }
+            }
+            tx.commit()
+        })
+        .await
+    }
+
+    pub(crate) async fn has_memory(
+        &self,
+        session_id: Uuid,
+        model: &str,
+        through: i64,
+    ) -> StoreResult<bool> {
+        let model = model.to_owned();
+        self.query(move |db| db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM memory_vectors WHERE session_id = ?1 AND model = ?2 AND run_seq <= ?3)",
+            params![session_id, model, through], |row| row.get(0),
+        )).await
+    }
+
+    pub(crate) async fn search_memory(
+        &self,
+        session_id: Uuid,
+        model: &str,
+        through: i64,
+        query: Vec<f32>,
+    ) -> StoreResult<Vec<String>> {
+        let model = model.to_owned();
+        self.query(move |db| {
+            let mut statement = db.prepare(
+                "SELECT text, vector FROM memory_vectors
+                 WHERE session_id = ?1 AND model = ?2 AND run_seq <= ?3
+                 ORDER BY run_seq DESC, part",
+            )?;
+            let mut rows = statement.query(params![session_id, model, through])?;
+            let mut matches: Vec<(f32, String)> = Vec::new();
+            while let Some(row) = rows.next()? {
+                let vector: Vec<u8> = row.get(1)?;
+                if vector.len() != query.len() * 4 {
+                    continue;
+                }
+                // Both vectors are normalized by the gateway adapter.
+                let score: f32 = vector
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(&query)
+                    .map(|(bytes, value)| f32::from_le_bytes(*bytes) * value)
+                    .sum();
+                if score >= 0.35 {
+                    let index = matches.partition_point(|(other, _)| *other >= score);
+                    if index < 3 {
+                        matches.insert(index, (score, row.get(0)?));
+                        matches.truncate(3);
+                    }
+                }
+            }
+            Ok(matches.into_iter().map(|(_, text)| text).collect())
         })
         .await
     }

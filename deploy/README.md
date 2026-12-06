@@ -54,6 +54,7 @@ Run the session and tool-call example in the [project README](../README.md) with
 ## Persistent data and integrations
 
 - Back up the agent volume, the gateway's PostgreSQL data, and the private environment files. Take a consistent SQLite backup or stop the agent while taking a filesystem snapshot.
+- To enable vector memory, configure an embedding deployment in LiteLLM, authorize its alias on the agent's virtual key, and set `BURMALDA_EMBEDDING_MODEL` to that alias in `.env`. The default key script grants access to the chat alias.
 - Caddy keeps TLS certificates and account state in its own volume. Normal Compose restarts keep the named volumes.
 - MCP servers deployed in the same stack can join the private `model_api` network. The agent's Docker networks are internal. A remote MCP integration requires a deliberately configured route from the agent to that server.
-- Future shell and file execution workers need their own sandbox with scoped workspace access. The current application container hosts the API and agent loop.
+- The Compose application container hosts the API and agent loop. The Linux shell runner is enabled separately on a host with a trusted Docker engine. The Compose deployment does not expose the Docker socket to the agent container.
